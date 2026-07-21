@@ -107,7 +107,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v1.6</span>
+  <span class="verchip" id="verchip">v1.7</span>
 </header>
 
 <!-- IMPORT -->
@@ -181,6 +181,23 @@
 <!-- MASTERING -->
 <section class="panel" id="masterpanel">
   <h2>5 · Mastering</h2>
+  <div class="subhead">Style musical</div>
+  <div id="styledetect" style="font-size:13px; color:var(--muted); margin-bottom:8px;">Importez un titre : le style sera détecté automatiquement.</div>
+  <div class="chips" id="stylechips">
+    <button class="chip" data-s="afropop" type="button">Afropop</button>
+    <button class="chip" data-s="dancehall" type="button">Dancehall</button>
+    <button class="chip" data-s="makossa" type="button">Makossa</button>
+    <button class="chip" data-s="bikutsi" type="button">Bikutsi</button>
+    <button class="chip" data-s="rnb" type="button">R&B</button>
+    <button class="chip" data-s="pop" type="button">Pop</button>
+    <button class="chip" data-s="rock" type="button">Rock</button>
+    <button class="chip" data-s="slowrock" type="button">Slow Rock</button>
+    <button class="chip" data-s="reggae" type="button">Reggae</button>
+    <button class="chip" data-s="edm" type="button">EDM · Danse</button>
+    <button class="chip" data-s="hiphop" type="button">Hip-hop · Trap</button>
+    <button class="chip" data-s="gospel" type="button">Gospel</button>
+    <button class="chip" data-s="jazz" type="button">Jazz · Acoustique</button>
+  </div>
   <div class="subhead">Cible de loudness (ajustable, pas une obligation)</div>
   <div class="chips" id="targetchips">
     <button class="chip" data-t="-14" type="button">−14 · Streaming</button>
@@ -246,7 +263,7 @@
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v1.6</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v1.7</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
@@ -258,7 +275,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v1.6";
+const APP_VERSION = "v1.7";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -329,8 +346,18 @@ async function loadFile(file){
     $("timecode").textContent = "0:00 / " + fmtTime(dur);
     resetAnalysisUI();
     origMetrics = await computeMetrics(buffer, true, (p,t)=>setProgress(p,t));
-    const refs = await bandRelLevels(chansOf(buffer), buffer.sampleRate);
+    setProgress(0.985, "Détection du style…");
+    const refs = await bandRelLevels(chansOf(buffer), buffer.sampleRate, true);
     origMetrics.kickRel = refs.kick; origMetrics.airRel = refs.air;
+    const bpm = await detectTempo(chansOf(buffer), buffer.sampleRate);
+    origMetrics.bpm = bpm;
+    const styleKey = detectStyle({
+      bpm, sub: refs.sub, kick: refs.kick, air: refs.air,
+      lra: origMetrics.lra,
+      crest: lin2db(origMetrics.peak) - lin2db(origMetrics.rms)
+    });
+    applyStyle(styleKey, true);
+    $("styledetect").innerHTML += " <span style='color:var(--muted)'>(~" + bpm + " BPM)</span>";
     displayOrigMetrics(origMetrics);
     setProgress(1, "Analyse terminée ✓");
     setTimeout(()=>{ $("progresswrap").style.display = "none"; }, 1200);
@@ -1020,6 +1047,110 @@ function lowShelfCoeffs(fs, f0, gainDb){
   };
 }
 
+/* ============================================================
+   STYLES — profils et détection automatique
+   Chaque style pré-règle les commandes VISIBLES (EQ, compression,
+   crêtes, grave) : le client peut ensuite tout ajuster.
+   eq = [Sub40, Basse100, BasMéd250, Méd1k, Prés3.5k, Air12k]
+   ============================================================ */
+const STYLES = {
+  afropop:  { name:"Afropop",          eq:[ 1.0, 1.0,-0.5, 0.0, 1.0, 1.5], comp:"light",  peaks:"balanced", bass:1.5 },
+  dancehall:{ name:"Dancehall",        eq:[ 1.5, 1.5,-1.0, 0.0, 0.5, 1.0], comp:"light",  peaks:"punch",    bass:3   },
+  makossa:  { name:"Makossa",          eq:[ 0.5, 1.0, 0.0, 0.5, 1.0, 1.0], comp:"light",  peaks:"balanced", bass:1.5 },
+  bikutsi:  { name:"Bikutsi",          eq:[ 1.0, 1.5,-0.5, 0.5, 1.0, 0.5], comp:"medium", peaks:"punch",    bass:3   },
+  rnb:      { name:"R&B",              eq:[ 1.0, 0.5,-0.5, 0.0, 0.5, 1.5], comp:"light",  peaks:"balanced", bass:1.5 },
+  pop:      { name:"Pop",              eq:[ 0.5, 0.5,-0.5, 0.5, 1.0, 1.0], comp:"light",  peaks:"balanced", bass:1.5 },
+  rock:     { name:"Rock",             eq:[ 0.0, 0.5, 0.0, 0.5, 1.0, 0.5], comp:"medium", peaks:"soft",     bass:0   },
+  slowrock: { name:"Slow Rock",        eq:[ 0.0, 0.0, 0.0, 0.0, 0.5, 1.0], comp:"light",  peaks:"soft",     bass:0   },
+  reggae:   { name:"Reggae",           eq:[ 1.0, 1.5, 0.0, 0.0, 0.0, 0.5], comp:"light",  peaks:"balanced", bass:1.5 },
+  edm:      { name:"EDM · Danse",      eq:[ 1.5, 1.0,-1.0, 0.0, 0.5, 1.0], comp:"medium", peaks:"punch",    bass:3   },
+  hiphop:   { name:"Hip-hop · Trap",   eq:[ 2.0, 1.0,-1.0,-0.5, 0.5, 0.5], comp:"light",  peaks:"punch",    bass:3   },
+  gospel:   { name:"Gospel",           eq:[ 0.0, 0.5, 0.0, 0.5, 1.0, 1.0], comp:"light",  peaks:"soft",     bass:0   },
+  jazz:     { name:"Jazz · Acoustique",eq:[ 0.0, 0.0, 0.0, 0.0, 0.5, 0.5], comp:"none",   peaks:"soft",     bass:0   }
+};
+let currentStyle = null;
+
+function setChipGroup(groupId, dataKey, value){
+  document.querySelectorAll("#" + groupId + " .chip").forEach(x => x.classList.toggle("on", x.dataset[dataKey] === String(value)));
+}
+function applyStyle(key, detected){
+  const s = STYLES[key];
+  if (!s) return;
+  currentStyle = key;
+  setEqUI(s.eq.slice());
+  compMode = s.comp;     setChipGroup("compchips", "c", s.comp);
+  peakMode = s.peaks;    setChipGroup("peakchips", "p", s.peaks);
+  bassBoostDb = s.bass;  setChipGroup("basschips", "b", s.bass);
+  setChipGroup("stylechips", "s", key);
+  $("styledetect").innerHTML = detected
+    ? "Style détecté : <b style='color:var(--gold)'>" + s.name + "</b> — cliquez-en un autre si besoin. Le style règle la sonorité ; la cible de loudness reste votre choix."
+    : "Style choisi : <b style='color:var(--gold)'>" + s.name + "</b>. Réglages appliqués — ajustez librement.";
+}
+$("stylechips").addEventListener("click", e => {
+  const c = e.target.closest(".chip");
+  if (c) applyStyle(c.dataset.s, false);
+});
+
+/* Tempo : enveloppe d'énergie 10 ms -> détection d'attaques -> autocorrélation 60-180 BPM */
+async function detectTempo(chans, sr){
+  const n = chans[0].length;
+  const hop = Math.round(0.01 * sr);
+  const nF = Math.floor(n / hop);
+  const env = new Float32Array(nF);
+  const L = chans[0], R = chans[1] || chans[0];
+  for (let f = 0; f < nF; f++){
+    let s = 0;
+    const i0 = f*hop, i1 = i0 + hop;
+    for (let i = i0; i < i1; i++){ const m = (L[i]+R[i])*0.5; s += m*m; }
+    env[f] = Math.sqrt(s / hop);
+    if ((f & 1023) === 0) await tick();
+  }
+  const onset = new Float32Array(nF);
+  for (let f = 1; f < nF; f++) onset[f] = Math.max(0, env[f] - env[f-1]);
+  const lagMin = Math.round(60 / 180 / 0.01);   // 180 BPM
+  const lagMax = Math.round(60 / 60 / 0.01);    // 60 BPM
+  let bestLag = lagMin, bestR = -1;
+  for (let lag = lagMin; lag <= lagMax; lag++){
+    let r = 0;
+    for (let f = 0; f < nF - lag; f++) r += onset[f] * onset[f + lag];
+    if (r > bestR){ bestR = r; bestLag = lag; }
+  }
+  let bpm = 60 / (bestLag * 0.01);
+  while (bpm < 85) bpm *= 2;
+  while (bpm > 170) bpm /= 2;
+  return Math.round(bpm);
+}
+
+/* Détection du style par score : chaque critère satisfait rapproche du profil */
+function detectStyle(f){
+  // f = { bpm, sub, kick, air, lra, crest }  (bandes en dB relatifs au RMS)
+  const R = {
+    afropop:  { bpm:[98,128],  sub:[-14,-4],  air:[-16,-6],  lra:[2,8]  },
+    dancehall:{ bpm:[92,112],  sub:[-10,0],   air:[-18,-8],  lra:[2,7]  },
+    makossa:  { bpm:[118,148], sub:[-16,-6],  air:[-15,-5],  lra:[2,8]  },
+    bikutsi:  { bpm:[138,168], sub:[-14,-4],  air:[-16,-6],  lra:[2,7]  },
+    rnb:      { bpm:[60,102],  sub:[-14,-4],  air:[-13,-3],  lra:[3,9]  },
+    pop:      { bpm:[95,128],  sub:[-18,-8],  air:[-14,-4],  lra:[3,9]  },
+    rock:     { bpm:[100,150], sub:[-24,-12], air:[-14,-4],  lra:[4,10] },
+    slowrock: { bpm:[60,92],   sub:[-24,-12], air:[-14,-4],  lra:[4,11] },
+    reggae:   { bpm:[68,96],   sub:[-10,0],   air:[-20,-10], lra:[3,9]  },
+    edm:      { bpm:[118,134], sub:[-10,0],   air:[-15,-5],  lra:[1,5]  },
+    hiphop:   { bpm:[85,105],  sub:[-8,2],    air:[-18,-8],  lra:[2,7]  },
+    gospel:   { bpm:[62,118],  sub:[-20,-10], air:[-14,-4],  lra:[5,12] },
+    jazz:     { bpm:[85,170],  sub:[-26,-14], air:[-15,-5],  lra:[6,14] }
+  };
+  const inR = (v, r) => v >= r[0] && v <= r[1] ? 1 : Math.max(0, 1 - Math.min(Math.abs(v-r[0]), Math.abs(v-r[1])) / 10);
+  let best = "afropop", bestScore = -1;
+  for (const k in R){
+    const r = R[k];
+    let sc = 1.4*inR(f.bpm, r.bpm) + 1.2*inR(f.sub, r.sub) + 0.8*inR(f.air, r.air) + 0.6*inR(f.lra, r.lra);
+    if (k === "jazz" && f.crest > 15) sc += 0.5;
+    if (k === "gospel" && f.lra > 7) sc += 0.3;
+    if (sc > bestScore){ bestScore = sc; best = k; }
+  }
+  return best;
+}
+
 /* Passe-bande RBJ (crête 0 dB) — pour mesurer le kick et l'air */
 function bandpassCoeffs(fs, f0, Q){
   const w0 = 2*Math.PI*f0/fs, cw = Math.cos(w0), sw = Math.sin(w0);
@@ -1029,7 +1160,7 @@ function bandpassCoeffs(fs, f0, Q){
 
 /* Niveaux relatifs (dB par rapport au RMS global) des bandes kick (55-130 Hz) et air (6-16 kHz).
    Le même filtre est utilisé pour l'original et le master : les écarts sont donc comparables. */
-async function bandRelLevels(chans, sr){
+async function bandRelLevels(chans, sr, extended){
   const n = chans[0].length;
   const mono = new Float32Array(n);
   if (chans[1]){ for (let i = 0; i < n; i++) mono[i] = (chans[0][i] + chans[1][i]) * 0.5; }
@@ -1049,7 +1180,9 @@ async function bandRelLevels(chans, sr){
   }
   const kick = await band(55, 130);
   const air = await band(6000, 16000);
-  return { kick, air };
+  const out = { kick, air };
+  if (extended) out.sub = await band(25, 60);
+  return out;
 }
 
 /* Clipper doux (tanh) appliqué sur place AVANT le limiteur.

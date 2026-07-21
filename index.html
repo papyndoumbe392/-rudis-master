@@ -91,6 +91,10 @@
   .checkline{display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--muted); margin-top:10px;}
   .checkline input{width:18px; height:18px; accent-color:var(--gold);}
   #masterresults{display:none; margin-top:16px;}
+  .eqrow{display:flex; align-items:center; gap:10px; margin-bottom:8px;}
+  .eqname{width:150px; font-size:12.5px; color:var(--muted); flex-shrink:0;}
+  .eqslider{flex:1; accent-color:var(--gold); height:22px;}
+  .eqval{width:56px; text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--text);}
 
   footer{text-align:center; color:var(--muted); font-size:12px; margin-top:26px; line-height:1.8;}
   footer .v{color:var(--gold-dim);}
@@ -103,7 +107,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v1.3</span>
+  <span class="verchip" id="verchip">v1.5</span>
 </header>
 
 <!-- IMPORT -->
@@ -193,6 +197,28 @@
     <button class="chip on" data-p="balanced" type="button">Équilibré · recommandé</button>
     <button class="chip" data-p="punch" type="button">Punch max · clipper fort</button>
   </div>
+  <div class="subhead">Égaliseur de mastering (6 bandes)</div>
+  <div id="eqgrid">
+    <div class="eqrow"><span class="eqname">Sub · 40 Hz</span><input type="range" class="eqslider" data-band="0" min="-6" max="6" step="0.5" value="0"><span class="eqval" id="eqv0">0 dB</span></div>
+    <div class="eqrow"><span class="eqname">Basse · 100 Hz</span><input type="range" class="eqslider" data-band="1" min="-6" max="6" step="0.5" value="0"><span class="eqval" id="eqv1">0 dB</span></div>
+    <div class="eqrow"><span class="eqname">Bas-médium · 250 Hz</span><input type="range" class="eqslider" data-band="2" min="-6" max="6" step="0.5" value="0"><span class="eqval" id="eqv2">0 dB</span></div>
+    <div class="eqrow"><span class="eqname">Médium · 1 kHz</span><input type="range" class="eqslider" data-band="3" min="-6" max="6" step="0.5" value="0"><span class="eqval" id="eqv3">0 dB</span></div>
+    <div class="eqrow"><span class="eqname">Présence · 3,5 kHz</span><input type="range" class="eqslider" data-band="4" min="-6" max="6" step="0.5" value="0"><span class="eqval" id="eqv4">0 dB</span></div>
+    <div class="eqrow"><span class="eqname">Air · 12 kHz</span><input type="range" class="eqslider" data-band="5" min="-6" max="6" step="0.5" value="0"><span class="eqval" id="eqv5">0 dB</span></div>
+  </div>
+  <div class="subhead">Compression</div>
+  <div class="chips" id="compchips">
+    <button class="chip on" data-c="none" type="button">Aucune</button>
+    <button class="chip" data-c="light" type="button">Légère · 1,5:1</button>
+    <button class="chip" data-c="medium" type="button">Moyenne · 2:1</button>
+    <button class="chip" data-c="strong" type="button">Forte · 3:1</button>
+  </div>
+  <div class="subhead">Grave (poids du kick)</div>
+  <div class="chips" id="basschips">
+    <button class="chip" data-b="0" type="button">Naturel</button>
+    <button class="chip on" data-b="1.5" type="button">Renforcé · +1,5 dB</button>
+    <button class="chip" data-b="3" type="button">Puissant · +3 dB</button>
+  </div>
   <div class="subhead">Plafond True Peak</div>
   <select id="ceilingsel">
     <option value="-0.5">−0,5 dBTP</option>
@@ -210,6 +236,7 @@
       <div class="cell"><div class="k">LUFS obtenu</div><div class="v" id="mLufs">—</div></div>
       <div class="cell"><div class="k">True Peak obtenu</div><div class="v" id="mTp">—</div></div>
       <div class="cell"><div class="k">Gain appliqué</div><div class="v" id="mGain">—</div></div>
+      <div class="cell"><div class="k">Compresseur (réduction)</div><div class="v" id="mComp">—</div></div>
       <div class="cell"><div class="k">Clipper (écrêtage max)</div><div class="v" id="mClip">—</div></div>
       <div class="cell"><div class="k">Limiteur (réduction max)</div><div class="v" id="mGr">—</div></div>
     </div>
@@ -218,7 +245,7 @@
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v1.3</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v1.5</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
@@ -230,7 +257,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v1.3";
+const APP_VERSION = "v1.5";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -853,6 +880,143 @@ $("peakchips").addEventListener("click", e => {
   peakMode = c.dataset.p;
 });
 
+let bassBoostDb = 1.5;       // renfort du grave avant la chaîne
+$("basschips").addEventListener("click", e => {
+  const c = e.target.closest(".chip");
+  if (!c) return;
+  document.querySelectorAll("#basschips .chip").forEach(x => x.classList.remove("on"));
+  c.classList.add("on");
+  bassBoostDb = parseFloat(c.dataset.b);
+});
+
+/* ---- Égaliseur 6 bandes ---- */
+const EQ_BANDS = [
+  { f: 40,    type: "lowshelf"  },
+  { f: 100,   type: "bell", q: 1.0 },
+  { f: 250,   type: "bell", q: 1.0 },
+  { f: 1000,  type: "bell", q: 1.0 },
+  { f: 3500,  type: "bell", q: 1.0 },
+  { f: 12000, type: "highshelf" }
+];
+const eqGains = [0,0,0,0,0,0];
+document.querySelectorAll(".eqslider").forEach(sl => {
+  sl.addEventListener("input", () => {
+    const b = parseInt(sl.dataset.band, 10);
+    eqGains[b] = parseFloat(sl.value);
+    $("eqv" + b).textContent = (eqGains[b] > 0 ? "+" : "") + eqGains[b].toFixed(1).replace(".0","") + " dB";
+  });
+});
+function setEqUI(gains){
+  for (let b = 0; b < 6; b++){
+    eqGains[b] = gains[b];
+    const sl = document.querySelector('.eqslider[data-band="'+b+'"]');
+    sl.value = gains[b];
+    $("eqv" + b).textContent = (gains[b] > 0 ? "+" : "") + gains[b].toFixed(1).replace(".0","") + " dB";
+  }
+}
+
+function peakingCoeffs(fs, f0, gainDb, Q){
+  const A = Math.pow(10, gainDb/40);
+  const w0 = 2*Math.PI*f0/fs, cw = Math.cos(w0), sw = Math.sin(w0);
+  const alpha = sw/(2*Q);
+  const a0 = 1 + alpha/A;
+  return { b0:(1+alpha*A)/a0, b1:(-2*cw)/a0, b2:(1-alpha*A)/a0, a1:(-2*cw)/a0, a2:(1-alpha/A)/a0 };
+}
+function highShelfCoeffs(fs, f0, gainDb){
+  const A = Math.pow(10, gainDb/40);
+  const w0 = 2*Math.PI*f0/fs, cw = Math.cos(w0), sw = Math.sin(w0);
+  const alpha = sw/2 * Math.SQRT2, sqA = Math.sqrt(A);
+  const a0 = (A+1) - (A-1)*cw + 2*sqA*alpha;
+  return {
+    b0: A*((A+1) + (A-1)*cw + 2*sqA*alpha)/a0,
+    b1: -2*A*((A-1) + (A+1)*cw)/a0,
+    b2: A*((A+1) + (A-1)*cw - 2*sqA*alpha)/a0,
+    a1: 2*((A-1) - (A+1)*cw)/a0,
+    a2: ((A+1) - (A-1)*cw - 2*sqA*alpha)/a0
+  };
+}
+async function applyEq(chans, sr){
+  for (let b = 0; b < EQ_BANDS.length; b++){
+    const g = eqGains[b];
+    if (Math.abs(g) < 0.05) continue;
+    const bd = EQ_BANDS[b];
+    const c = bd.type === "bell" ? peakingCoeffs(sr, bd.f, g, bd.q)
+            : bd.type === "lowshelf" ? lowShelfCoeffs(sr, bd.f, g)
+            : highShelfCoeffs(sr, bd.f, g);
+    for (let ch = 0; ch < chans.length; ch++){ applyBiquad(chans[ch], c); await tick(); }
+  }
+}
+
+/* ---- Compresseur large bande (détection RMS liée, soft knee 6 dB) ---- */
+let compMode = "none";
+$("compchips").addEventListener("click", e => {
+  const c = e.target.closest(".chip");
+  if (!c) return;
+  document.querySelectorAll("#compchips .chip").forEach(x => x.classList.remove("on"));
+  c.classList.add("on");
+  compMode = c.dataset.c;
+});
+const COMP_PRESETS = {
+  light:  { ratio: 1.5, thrOffset: 6 },
+  medium: { ratio: 2.0, thrOffset: 4 },
+  strong: { ratio: 3.0, thrOffset: 2 }
+};
+
+/* Renvoie { avgGr, maxGr } en dB (valeurs positives = réduction) */
+async function compressInPlace(chans, sr, ratio, thrOffsetDb){
+  const n = chans[0].length;
+  const L = chans[0], R = chans[1] || chans[0];
+  // niveau RMS du programme pour placer le seuil musicalement
+  let sum = 0;
+  for (let i = 0; i < n; i++){ const m = (L[i]+R[i])*0.5; sum += m*m; }
+  const rmsDb = 10*Math.log10(sum/n || 1e-12);
+  const thrDb = rmsDb + thrOffsetDb;
+  const knee = 6;
+  const aDet = Math.exp(-1/(0.030*sr));   // détecteur RMS symétrique 30 ms (niveau exact)
+  const aAtk = Math.exp(-1/(0.005*sr));   // lissage du gain : attaque 5 ms
+  const aRel = Math.exp(-1/(0.200*sr));   // lissage du gain : release 200 ms
+  let env = 0, grSm = 0, grSum = 0, grCount = 0, grMax = 0;
+  const slope = 1 - 1/ratio;
+  const chunk = 262144;
+  for (let s = 0; s < n; s += chunk){
+    const e = Math.min(n, s + chunk);
+    for (let i = s; i < e; i++){
+      const sq = (L[i]*L[i] + R[i]*R[i]) * 0.5;
+      env = aDet*env + (1-aDet)*sq;
+      const lvl = 10*Math.log10(env > 1e-12 ? env : 1e-12);
+      const over = lvl - thrDb;
+      let gr = 0;
+      if (over > knee/2) gr = over * slope;
+      else if (over > -knee/2){ const x = over + knee/2; gr = slope * x*x / (2*knee); }
+      grSm = gr > grSm ? aAtk*grSm + (1-aAtk)*gr : aRel*grSm + (1-aRel)*gr;
+      if (grSm > 0.01){
+        const g = db2lin(-grSm);
+        L[i] *= g; if (chans[1]) R[i] *= g;
+        grSum += grSm; grCount++;
+        if (grSm > grMax) grMax = grSm;
+      }
+    }
+    await tick();
+  }
+  return { avgGr: grCount ? grSum/grCount : 0, maxGr: grMax };
+}
+
+/* Low shelf (formules RBJ Audio EQ Cookbook), 90 Hz, pente douce */
+function lowShelfCoeffs(fs, f0, gainDb){
+  const A = Math.pow(10, gainDb/40);
+  const w0 = 2*Math.PI*f0/fs, cw = Math.cos(w0), sw = Math.sin(w0);
+  const alpha = sw/2 * Math.SQRT2;   // S = 1
+  const sqA = Math.sqrt(A);
+  const a0 = (A+1) + (A-1)*cw + 2*sqA*alpha;
+  return {
+    b0: A*((A+1) - (A-1)*cw + 2*sqA*alpha)/a0,
+    b1: 2*A*((A-1) - (A+1)*cw)/a0,
+    b2: A*((A+1) - (A-1)*cw - 2*sqA*alpha)/a0,
+    a1: -2*((A-1) + (A+1)*cw)/a0,
+    a2: ((A+1) + (A-1)*cw - 2*sqA*alpha)/a0
+  };
+}
+
 /* Clipper doux (tanh) appliqué sur place AVANT le limiteur.
    Principe : on rabote les crêtes du kick au niveau des échantillons —
    le kick garde son énergie, et le limiteur n'a plus que quelques dB à faire.
@@ -898,6 +1062,7 @@ async function masterize(){
 
     let pregainDb = targetLufs - origMetrics.lufsI;
     let work = null, grMaxDb = 0, outLoud = null, clipDb = 0;
+    let compRes = { avgGr: 0, maxGr: 0 };
     const limiterShare = peakMode === "soft" ? Infinity : peakMode === "balanced" ? 6 : 3;
     const tries = [];   // historique { g: pregain, l: lufs obtenu } pour la convergence
 
@@ -911,6 +1076,25 @@ async function masterize(){
         for (let i = 0; i < d.length; i++) d[i] *= gLin;
       }
       await tick();
+      // Égaliseur 6 bandes
+      const eqActive = eqGains.some(g => Math.abs(g) >= 0.05);
+      if (eqActive){
+        setProgress(0.04, "Passe " + (pass+1) + " — égaliseur…");
+        await applyEq(work, sr);
+      }
+      // Renfort du grave : le corps du kick garde son poids même quand ses crêtes sont rabotées
+      if (bassBoostDb > 0){
+        setProgress(0.05, "Passe " + (pass+1) + " — renfort du grave…");
+        const shelf = lowShelfCoeffs(sr, 90, bassBoostDb);
+        for (let c = 0; c < nCh; c++){ applyBiquad(work[c], shelf); await tick(); }
+      }
+      // Compresseur large bande
+      compRes = { avgGr: 0, maxGr: 0 };
+      if (compMode !== "none"){
+        setProgress(0.06, "Passe " + (pass+1) + " — compresseur…");
+        const cp = COMP_PRESETS[compMode];
+        compRes = await compressInPlace(work, sr, cp.ratio, cp.thrOffset);
+      }
       // Clipper d'abord : il absorbe le gros des crêtes du kick sans écraser le mix
       clipDb = 0;
       if (limiterShare !== Infinity){
@@ -968,6 +1152,7 @@ async function masterize(){
     setVal("mLufs", outLoud.lufsI.toFixed(1) + " LUFS", Math.abs(outLoud.lufsI - targetLufs) <= 0.5 ? "good" : "warn");
     setVal("mTp", lin2db(tpOut).toFixed(2) + " dBTP", lin2db(tpOut) <= ceilingDb + 0.05 ? "good" : "warn");
     setVal("mGain", (pregainDb >= 0 ? "+" : "") + pregainDb.toFixed(1) + " dB", "");
+    setVal("mComp", compMode === "none" ? "inactif" : ("moy −" + compRes.avgGr.toFixed(1) + " dB · max −" + compRes.maxGr.toFixed(1) + " dB"), compRes.maxGr > 6 ? "warn" : "good");
     setVal("mClip", clipDb > 0.1 ? "−" + clipDb.toFixed(1) + " dB" : "inactif", clipDb > 9 ? "warn" : "good");
     setVal("mGr", grMaxDb.toFixed(1) + " dB", grMaxDb < -6 ? "warn" : "good");
 

@@ -110,7 +110,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v1.9</span>
+  <span class="verchip" id="verchip">v2.0</span>
 </header>
 
 <!-- IMPORT -->
@@ -176,6 +176,7 @@
     <div class="cell"><div class="k">Loudness Range</div><div class="v" id="lra">—</div></div>
     <div class="cell"><div class="k">Crest Factor</div><div class="v" id="crest">—</div></div>
     <div class="cell"><div class="k">Corrélation de phase</div><div class="v" id="corr">—</div></div>
+    <div class="cell"><div class="k">Corrélation du grave</div><div class="v" id="corrBass">—</div></div>
     <div class="cell"><div class="k">Balance G / D</div><div class="v" id="bal">—</div></div>
   </div>
   <ul id="diagnostics"></ul>
@@ -240,6 +241,7 @@
     <button class="chip on" data-b="1.5" type="button">Renforcé · +1,5 dB</button>
     <button class="chip" data-b="3" type="button">Puissant · +3 dB</button>
   </div>
+  <label class="checkline"><input type="checkbox" id="mbchk" checked> Grave intelligent : limiteur séparé pour le grave + anti-boom (multibande)</label>
   <label class="checkline"><input type="checkbox" id="autorec" checked> Récupération automatique du kick et de l'air (mesurée sur votre master)</label>
   <div class="subhead">Plafond True Peak</div>
   <select id="ceilingsel">
@@ -274,13 +276,15 @@
       <div class="cell"><div class="k">Compresseur (réduction)</div><div class="v" id="mComp">—</div></div>
       <div class="cell"><div class="k">Clipper (écrêtage max)</div><div class="v" id="mClip">—</div></div>
       <div class="cell"><div class="k">Limiteur (réduction max)</div><div class="v" id="mGr">—</div></div>
+      <div class="cell"><div class="k">Limiteur du grave</div><div class="v" id="mGrLow">—</div></div>
+      <div class="cell"><div class="k">Anti-boom</div><div class="v" id="mBoom">—</div></div>
     </div>
     <div id="masternote" style="margin-top:10px; font-size:13.5px; line-height:1.7; color:var(--muted);"></div>
   </div>
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v1.9</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v2.0</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
@@ -293,7 +297,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v1.9";
+const APP_VERSION = "v2.0";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -366,6 +370,9 @@ async function loadFile(file){
     $("timecode").textContent = "0:00 / " + fmtTime(dur);
     resetAnalysisUI();
     origMetrics = await computeMetrics(buffer, true, (p,t)=>setProgress(p,t));
+    setProgress(0.98, "Analyse du grave…");
+    origMetrics.corrBass = await bassCorrelation(buffer);
+    origMetrics.boom = await detectBoom(chansOf(buffer), buffer.sampleRate);
     setProgress(0.985, "Détection du style…");
     const refs = await bandRelLevels(chansOf(buffer), buffer.sampleRate, true);
     origMetrics.kickRel = refs.kick; origMetrics.airRel = refs.air;
@@ -799,6 +806,7 @@ function displayOrigMetrics(m){
   setVal("lra", m.lra.toFixed(1) + " LU", "");
   setVal("crest", crest.toFixed(1) + " dB", "");
   setVal("corr", m.stereo ? m.corr.toFixed(2) : "1.00 (mono)", m.corr < 0 ? "bad" : m.corr < 0.3 ? "warn" : "good");
+  if (m.corrBass !== undefined) setVal("corrBass", m.stereo ? m.corrBass.toFixed(2) : "1.00 (mono)", m.corrBass < 0.3 ? "bad" : m.corrBass < 0.6 ? "warn" : "good");
   setVal("bal", m.stereo ? ((m.balDb >= 0 ? "+" : "") + m.balDb.toFixed(1) + " dB " + (Math.abs(m.balDb) < 0.5 ? "(centré)" : m.balDb > 0 ? "(gauche)" : "(droite)")) : "— (mono)", Math.abs(m.balDb) > 1.5 ? "warn" : "good");
 
   const diags = [];
@@ -814,6 +822,9 @@ function displayOrigMetrics(m){
   if (m.stereo && m.corr < 0) diags.push(["bad","Corrélation négative : problème de phase probable — le mix risque de s'annuler en mono."]);
   else if (m.stereo && m.corr < 0.3) diags.push(["warn","Corrélation faible : image très large, vérifier la compatibilité mono."]);
   if (m.stereo && Math.abs(m.balDb) > 1.5) diags.push(["warn","Déséquilibre gauche-droite de " + Math.abs(m.balDb).toFixed(1) + " dB."]);
+  if (m.stereo && m.corrBass !== undefined && m.corrBass < 0.3) diags.push(["bad","Grave hors phase (corrélation " + m.corrBass.toFixed(2) + ") : le kick et la basse s'annulent partiellement. Cela se corrige au MIXAGE (alignement kick/basse), pas au mastering."]);
+  else if (m.stereo && m.corrBass !== undefined && m.corrBass < 0.6) diags.push(["warn","Corrélation du grave moyenne (" + m.corrBass.toFixed(2) + ") : vérifier la phase kick/basse dans le mix pour un grave plus solide."]);
+  if (m.boom) diags.push(["warn","Résonance détectée à " + m.boom.freq + " Hz (+" + m.boom.excess.toFixed(1) + " dB au-dessus des notes voisines) : l'anti-boom la contrôlera pendant le mastering."]);
   if (m.lra > 0 && m.lra < 3) diags.push(["warn","Loudness Range " + m.lra.toFixed(1) + " LU : dynamique déjà très compressée."]);
   $("diagnostics").innerHTML = diags.map(d => "<li class='" + d[0] + "'>" + d[1] + "</li>").join("");
 }
@@ -1180,6 +1191,183 @@ function detectStyle(f){
   return best;
 }
 
+/* ============================================================
+   v2.0 — GRAVE INTELLIGENT (multibande + anti-boom)
+   ============================================================ */
+
+/* Filtres RBJ passe-bas / passe-haut, Q = 0,7071 : appliqués DEUX fois
+   = crossover Linkwitz-Riley 4e ordre (la somme grave+aigu reste plate) */
+function lowpassCoeffs(fs, f0){
+  const w0 = 2*Math.PI*f0/fs, cw = Math.cos(w0), sw = Math.sin(w0);
+  const alpha = sw/(2*0.7071067811865476), a0 = 1 + alpha;
+  return { b0:((1-cw)/2)/a0, b1:(1-cw)/a0, b2:((1-cw)/2)/a0, a1:(-2*cw)/a0, a2:(1-alpha)/a0 };
+}
+function highpassCoeffs(fs, f0){
+  const w0 = 2*Math.PI*f0/fs, cw = Math.cos(w0), sw = Math.sin(w0);
+  const alpha = sw/(2*0.7071067811865476), a0 = 1 + alpha;
+  return { b0:((1+cw)/2)/a0, b1:(-(1+cw))/a0, b2:((1+cw)/2)/a0, a1:(-2*cw)/a0, a2:(1-alpha)/a0 };
+}
+
+/* Sépare en bande grave (< fx) et bande haute (> fx). Renvoie { low, high } (copies). */
+async function splitBands(chans, sr, fx){
+  const lp = lowpassCoeffs(sr, fx), hp = highpassCoeffs(sr, fx);
+  const low = [], high = [];
+  for (let c = 0; c < chans.length; c++){
+    const l = new Float32Array(chans[c]);
+    applyBiquad(l, lp); await tick(); applyBiquad(l, lp); await tick();
+    const h = new Float32Array(chans[c]);
+    applyBiquad(h, hp); await tick(); applyBiquad(h, hp); await tick();
+    low.push(l); high.push(h);
+  }
+  return { low, high };
+}
+
+/* Limiteur d'échantillons générique (pour la bande grave : pas besoin de True Peak,
+   lookahead et release adaptés au grave pour éviter la distorsion et le pompage) */
+async function limitPeaksInPlace(chans, sr, ceilingLin, lookSec, relSec){
+  const n = chans[0].length;
+  const env = new Float32Array(n);
+  for (let c = 0; c < chans.length; c++){
+    const d = chans[c];
+    for (let i = 0; i < n; i++){ const a = d[i] < 0 ? -d[i] : d[i]; if (a > env[i]) env[i] = a; }
+  }
+  await tick();
+  const W = Math.max(8, Math.round(lookSec * sr));
+  const relAlpha = Math.exp(-1 / (relSec * sr));
+  const g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = env[i] > ceilingLin ? ceilingLin / env[i] : 1;
+  {
+    const idx = new Int32Array(n);
+    let head = 0, tail = 0;
+    const out = new Float32Array(n);
+    for (let i = n - 1; i >= 0; i--){
+      while (tail > head && g[idx[tail-1]] >= g[i]) tail--;
+      idx[tail++] = i;
+      while (idx[head] > i + W) head++;
+      out[i] = g[idx[head]];
+    }
+    g.set(out);
+  }
+  await tick();
+  {
+    const out = new Float32Array(n);
+    let acc = 0;
+    for (let i = 0; i < n; i++){
+      acc += g[i];
+      if (i >= W) acc -= g[i - W];
+      out[i] = acc / Math.min(i + 1, W);
+    }
+    g.set(out);
+  }
+  await tick();
+  {
+    let prev = 1;
+    for (let i = 0; i < n; i++){
+      const t = g[i];
+      prev = t < prev ? t : (relAlpha * prev + (1 - relAlpha) * t);
+      g[i] = prev;
+    }
+  }
+  let gMin = 1;
+  for (let i = 0; i < n; i++) if (g[i] < gMin) gMin = g[i];
+  for (let c = 0; c < chans.length; c++){
+    const d = chans[c];
+    for (let i = 0; i < n; i++) d[i] *= g[i];
+  }
+  await tick();
+  return lin2db(gMin);
+}
+
+/* Détection de la note qui « boome » : énergie moyenne à chaque demi-ton (41-156 Hz,
+   algorithme de Goertzel) ; une note qui dépasse ses voisines de 5 dB est une résonance. */
+async function detectBoom(chans, sr){
+  const n = chans[0].length;
+  const mono = new Float32Array(n);
+  if (chans[1]){ for (let i = 0; i < n; i++) mono[i] = (chans[0][i] + chans[1][i]) * 0.5; }
+  else mono.set(chans[0]);
+  const K = 24;
+  const freqs = [], energies = new Float64Array(K);
+  for (let k = 0; k < K; k++) freqs.push(41.2 * Math.pow(2, k/12));   // E1 -> ~155 Hz
+  const chunk = 1 << 20;
+  const s1 = new Float64Array(K), s2 = new Float64Array(K), coef = new Float64Array(K);
+  for (let k = 0; k < K; k++) coef[k] = 2 * Math.cos(2*Math.PI*freqs[k]/sr);
+  for (let s = 0; s < n; s += chunk){
+    const e = Math.min(n, s + chunk);
+    for (let i = s; i < e; i++){
+      const x = mono[i];
+      for (let k = 0; k < K; k++){
+        const t = x + coef[k]*s1[k] - s2[k];
+        s2[k] = s1[k]; s1[k] = t;
+      }
+    }
+    await tick();
+  }
+  for (let k = 0; k < K; k++){
+    energies[k] = 10*Math.log10((s1[k]*s1[k] + s2[k]*s2[k] - coef[k]*s1[k]*s2[k]) / n + 1e-12);
+  }
+  // Critère : la note dominante est un « boom » si elle dépasse de plus de 6 dB
+  // la moyenne des 4 autres notes les plus jouées (hors demi-tons adjacents).
+  // Comparer aux demi-tons NON joués déclarerait un faux boom sur la tonique de chaque chanson.
+  const order = Array.from({length: K}, (_, k) => k).sort((a,b) => energies[b] - energies[a]);
+  const top = order[0];
+  const others = order.slice(1).filter(k => Math.abs(k - top) > 1).slice(0, 4);
+  if (others.length < 4) return null;
+  const excess = energies[top] - others.reduce((a,k) => a + energies[k], 0) / others.length;
+  if (excess <= 6) return null;
+  return { freq: Math.round(freqs[top]), excess };
+}
+
+/* Anti-boom : compresse UNIQUEMENT la bande étroite de la note résonante (ratio 4:1) */
+async function antiBoomInPlace(chans, sr, f0){
+  const n = chans[0].length;
+  const bp = bandpassCoeffs(sr, f0, 8);
+  const bands = [];
+  for (let c = 0; c < chans.length; c++){
+    const b = new Float32Array(chans[c]);
+    applyBiquad(b, bp); await tick();
+  bands.push(b);
+  }
+  // seuil : RMS de la bande + 4 dB ; réduction max -6 dB
+  let sum = 0;
+  for (let i = 0; i < n; i++){
+    const m = bands[1] ? (bands[0][i]+bands[1][i])*0.5 : bands[0][i];
+    sum += m*m;
+  }
+  const thrDb = 10*Math.log10(sum/n || 1e-12) + 4;
+  const aDet = Math.exp(-1/(0.020*sr)), aAtk = Math.exp(-1/(0.008*sr)), aRel = Math.exp(-1/(0.120*sr));
+  let env = 0, grSm = 0, grMax = 0;
+  const slope = 1 - 1/4;
+  for (let i = 0; i < n; i++){
+    const m = bands[1] ? (bands[0][i]+bands[1][i])*0.5 : bands[0][i];
+    env = aDet*env + (1-aDet)*m*m;
+    const lvl = 10*Math.log10(env > 1e-12 ? env : 1e-12);
+    let gr = lvl > thrDb ? (lvl - thrDb) * slope : 0;
+    if (gr > 6) gr = 6;
+    grSm = gr > grSm ? aAtk*grSm + (1-aAtk)*gr : aRel*grSm + (1-aRel)*gr;
+    if (grSm > 0.05){
+      const gm1 = db2lin(-grSm) - 1;   // (g - 1)
+      for (let c = 0; c < chans.length; c++) chans[c][i] += gm1 * bands[c][i];
+      if (grSm > grMax) grMax = grSm;
+    }
+  }
+  await tick();
+  return grMax;
+}
+
+/* Corrélation du grave (< 150 Hz) : détecte un grave hors phase, invisible en pleine bande */
+async function bassCorrelation(buf){
+  if (buf.numberOfChannels < 2) return 1;
+  const sr = buf.sampleRate;
+  const L = new Float32Array(buf.getChannelData(0));
+  const R = new Float32Array(buf.getChannelData(1));
+  const lp = lowpassCoeffs(sr, 150);
+  applyBiquad(L, lp); await tick(); applyBiquad(L, lp); await tick();
+  applyBiquad(R, lp); await tick(); applyBiquad(R, lp); await tick();
+  let sLL = 0, sRR = 0, sLR = 0;
+  for (let i = 0; i < L.length; i++){ sLL += L[i]*L[i]; sRR += R[i]*R[i]; sLR += L[i]*R[i]; }
+  return (sLL > 0 && sRR > 0) ? sLR / Math.sqrt(sLL*sRR) : 1;
+}
+
 /* Passe-bande RBJ (crête 0 dB) — pour mesurer le kick et l'air */
 function bandpassCoeffs(fs, f0, Q){
   const w0 = 2*Math.PI*f0/fs, cw = Math.cos(w0), sw = Math.sin(w0);
@@ -1261,7 +1449,9 @@ async function masterize(){
     let work = null, grMaxDb = 0, outLoud = null, clipDb = 0;
     let compRes = { avgGr: 0, maxGr: 0 };
     let compK = 0, compA = 0;                       // compensation apprise (kick / air)
+    let grLowDb = 0, boomGr = 0;
     const autoRec = $("autorec").checked;
+    const mbOn = $("mbchk").checked;
     const limiterShare = peakMode === "soft" ? Infinity : peakMode === "balanced" ? 6 : 3;
     const tries = [];   // historique { g: pregain, l: lufs obtenu } pour la convergence
 
@@ -1295,17 +1485,43 @@ async function masterize(){
         const cp = COMP_PRESETS[compMode];
         compRes = await compressInPlace(work, sr, cp.ratio, cp.thrOffset);
       }
-      // Clipper d'abord : il absorbe le gros des crêtes du kick sans écraser le mix
-      clipDb = 0;
-      if (limiterShare !== Infinity){
-        setProgress(0.06, "Passe " + (pass+1) + " — clipper…");
-        clipDb = softClipInPlace(work, ceilingLin, limiterShare);
+      // Traitement des crêtes : multibande (grave intelligent) ou large bande
+      clipDb = 0; grLowDb = 0; boomGr = 0;
+      if (mbOn){
+        // GRAVE INTELLIGENT : le grave a son propre limiteur — le kick ne fait plus pomper tout le mix
+        setProgress(0.06, "Passe " + (pass+1) + " — séparation grave/aigus…");
+        const bands = await splitBands(work, sr, 120);
+        if (origMetrics.boom){
+          setProgress(0.07, "Passe " + (pass+1) + " — anti-boom " + origMetrics.boom.freq + " Hz…");
+          boomGr = await antiBoomInPlace(bands.low, sr, origMetrics.boom.freq);
+        }
+        setProgress(0.08, "Passe " + (pass+1) + " — limiteur du grave…");
+        grLowDb = await limitPeaksInPlace(bands.low, sr, ceilingLin * db2lin(-3), 0.005, 0.250);
+        if (limiterShare !== Infinity){
+          setProgress(0.10, "Passe " + (pass+1) + " — clipper (aigus)…");
+          clipDb = softClipInPlace(bands.high, ceilingLin, limiterShare);
+          await tick();
+        }
+        if (compA > 0.05){
+          const airShelf = highShelfCoeffs(sr, 10000, compA);
+          for (let c = 0; c < nCh; c++){ applyBiquad(bands.high[c], airShelf); await tick(); }
+        }
+        for (let c = 0; c < nCh; c++){
+          const d = work[c], lo = bands.low[c], hi = bands.high[c];
+          for (let i = 0; i < d.length; i++) d[i] = lo[i] + hi[i];
+        }
         await tick();
-      }
-      // Récupération de l'air APRÈS le clipper (le tanh adoucit les aigus ; on les restitue ici)
-      if (compA > 0.05){
-        const airShelf = highShelfCoeffs(sr, 10000, compA);
-        for (let c = 0; c < nCh; c++){ applyBiquad(work[c], airShelf); await tick(); }
+      } else {
+        if (limiterShare !== Infinity){
+          setProgress(0.06, "Passe " + (pass+1) + " — clipper…");
+          clipDb = softClipInPlace(work, ceilingLin, limiterShare);
+          await tick();
+        }
+        // Récupération de l'air APRÈS le clipper (le tanh adoucit les aigus ; on les restitue ici)
+        if (compA > 0.05){
+          const airShelf = highShelfCoeffs(sr, 10000, compA);
+          for (let c = 0; c < nCh; c++){ applyBiquad(work[c], airShelf); await tick(); }
+        }
       }
       setProgress(0.08, "Passe " + (pass+1) + " — limiteur True Peak…");
       const r = await limitTruePeak(work, sr, ceilingLin, p => setProgress(p, null), 0.08, 0.72);
@@ -1374,6 +1590,8 @@ async function masterize(){
     setVal("mComp", compMode === "none" ? "inactif" : ("moy −" + compRes.avgGr.toFixed(1) + " dB · max −" + compRes.maxGr.toFixed(1) + " dB"), compRes.maxGr > 6 ? "warn" : "good");
     setVal("mClip", clipDb > 0.1 ? "−" + clipDb.toFixed(1) + " dB" : "inactif", clipDb > 9 ? "warn" : "good");
     setVal("mGr", grMaxDb.toFixed(1) + " dB", grMaxDb < -6 ? "warn" : "good");
+    setVal("mGrLow", mbOn ? grLowDb.toFixed(1) + " dB" : "inactif", grLowDb < -8 ? "warn" : "good");
+    setVal("mBoom", mbOn && origMetrics.boom ? (origMetrics.boom.freq + " Hz · −" + boomGr.toFixed(1) + " dB") : (mbOn ? "aucune résonance" : "inactif"), "good");
 
     // Note pédagogique selon le résultat
     const notes = [];

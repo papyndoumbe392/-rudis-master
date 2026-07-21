@@ -107,7 +107,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v1.5</span>
+  <span class="verchip" id="verchip">v1.6</span>
 </header>
 
 <!-- IMPORT -->
@@ -219,6 +219,7 @@
     <button class="chip on" data-b="1.5" type="button">Renforcé · +1,5 dB</button>
     <button class="chip" data-b="3" type="button">Puissant · +3 dB</button>
   </div>
+  <label class="checkline"><input type="checkbox" id="autorec" checked> Récupération automatique du kick et de l'air (mesurée sur votre master)</label>
   <div class="subhead">Plafond True Peak</div>
   <select id="ceilingsel">
     <option value="-0.5">−0,5 dBTP</option>
@@ -245,7 +246,7 @@
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v1.5</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v1.6</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
@@ -257,7 +258,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v1.5";
+const APP_VERSION = "v1.6";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -328,6 +329,8 @@ async function loadFile(file){
     $("timecode").textContent = "0:00 / " + fmtTime(dur);
     resetAnalysisUI();
     origMetrics = await computeMetrics(buffer, true, (p,t)=>setProgress(p,t));
+    const refs = await bandRelLevels(chansOf(buffer), buffer.sampleRate);
+    origMetrics.kickRel = refs.kick; origMetrics.airRel = refs.air;
     displayOrigMetrics(origMetrics);
     setProgress(1, "Analyse terminée ✓");
     setTimeout(()=>{ $("progresswrap").style.display = "none"; }, 1200);
@@ -1017,6 +1020,38 @@ function lowShelfCoeffs(fs, f0, gainDb){
   };
 }
 
+/* Passe-bande RBJ (crête 0 dB) — pour mesurer le kick et l'air */
+function bandpassCoeffs(fs, f0, Q){
+  const w0 = 2*Math.PI*f0/fs, cw = Math.cos(w0), sw = Math.sin(w0);
+  const alpha = sw/(2*Q), a0 = 1 + alpha;
+  return { b0: alpha/a0, b1: 0, b2: -alpha/a0, a1: -2*cw/a0, a2: (1-alpha)/a0 };
+}
+
+/* Niveaux relatifs (dB par rapport au RMS global) des bandes kick (55-130 Hz) et air (6-16 kHz).
+   Le même filtre est utilisé pour l'original et le master : les écarts sont donc comparables. */
+async function bandRelLevels(chans, sr){
+  const n = chans[0].length;
+  const mono = new Float32Array(n);
+  if (chans[1]){ for (let i = 0; i < n; i++) mono[i] = (chans[0][i] + chans[1][i]) * 0.5; }
+  else mono.set(chans[0]);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += mono[i]*mono[i];
+  const rmsDb = 10*Math.log10(sum/n || 1e-12);
+  async function band(lo, hi){
+    const t = new Float32Array(mono);
+    const f0 = Math.sqrt(lo*hi);
+    const c = bandpassCoeffs(sr, f0, f0/(hi-lo));
+    applyBiquad(t, c); await tick();
+    applyBiquad(t, c); await tick();   // cascade = pentes plus raides
+    let s = 0;
+    for (let i = 0; i < n; i++) s += t[i]*t[i];
+    return 10*Math.log10(s/n || 1e-12) - rmsDb;
+  }
+  const kick = await band(55, 130);
+  const air = await band(6000, 16000);
+  return { kick, air };
+}
+
 /* Clipper doux (tanh) appliqué sur place AVANT le limiteur.
    Principe : on rabote les crêtes du kick au niveau des échantillons —
    le kick garde son énergie, et le limiteur n'a plus que quelques dB à faire.
@@ -1063,6 +1098,8 @@ async function masterize(){
     let pregainDb = targetLufs - origMetrics.lufsI;
     let work = null, grMaxDb = 0, outLoud = null, clipDb = 0;
     let compRes = { avgGr: 0, maxGr: 0 };
+    let compK = 0, compA = 0;                       // compensation apprise (kick / air)
+    const autoRec = $("autorec").checked;
     const limiterShare = peakMode === "soft" ? Infinity : peakMode === "balanced" ? 6 : 3;
     const tries = [];   // historique { g: pregain, l: lufs obtenu } pour la convergence
 
@@ -1082,11 +1119,12 @@ async function masterize(){
         setProgress(0.04, "Passe " + (pass+1) + " — égaliseur…");
         await applyEq(work, sr);
       }
-      // Renfort du grave : le corps du kick garde son poids même quand ses crêtes sont rabotées
-      if (bassBoostDb > 0){
+      // Renfort du grave (cloche 85 Hz, pile le corps du kick) + compensation apprise
+      const bassTotal = bassBoostDb + compK;
+      if (bassTotal > 0.05){
         setProgress(0.05, "Passe " + (pass+1) + " — renfort du grave…");
-        const shelf = lowShelfCoeffs(sr, 90, bassBoostDb);
-        for (let c = 0; c < nCh; c++){ applyBiquad(work[c], shelf); await tick(); }
+        const kbell = peakingCoeffs(sr, 85, bassTotal, 0.9);
+        for (let c = 0; c < nCh; c++){ applyBiquad(work[c], kbell); await tick(); }
       }
       // Compresseur large bande
       compRes = { avgGr: 0, maxGr: 0 };
@@ -1102,6 +1140,11 @@ async function masterize(){
         clipDb = softClipInPlace(work, ceilingLin, limiterShare);
         await tick();
       }
+      // Récupération de l'air APRÈS le clipper (le tanh adoucit les aigus ; on les restitue ici)
+      if (compA > 0.05){
+        const airShelf = highShelfCoeffs(sr, 10000, compA);
+        for (let c = 0; c < nCh; c++){ applyBiquad(work[c], airShelf); await tick(); }
+      }
       setProgress(0.08, "Passe " + (pass+1) + " — limiteur True Peak…");
       const r = await limitTruePeak(work, sr, ceilingLin, p => setProgress(p, null), 0.08, 0.72);
       grMaxDb = r.grMaxDb;
@@ -1109,22 +1152,36 @@ async function masterize(){
       outLoud = await loudnessOf(work, sr, p => setProgress(p, null), 0.74, 0.9);
       tries.push({ g: pregainDb, l: outLoud.lufsI });
       const diff = targetLufs - outLoud.lufsI;
-      if (Math.abs(diff) <= 0.3 || pass === 3) break;
-      // Le limiteur absorbe une partie du gain : on estime la pente réelle
-      // (combien de LU gagnés par dB ajouté) et on corrige en conséquence.
-      let slope = 0.7;
-      if (tries.length >= 2){
-        const a = tries[tries.length-2], b = tries[tries.length-1];
-        if (Math.abs(b.g - a.g) > 0.05){
-          slope = (b.l - a.l) / (b.g - a.g);
-          if (!(slope > 0.15)) slope = 0.15;   // garde-fou (aussi contre NaN)
-          if (slope > 1) slope = 1;
-        }
+
+      // Récupération auto : mesurer sur CE master ce que la chaîne a enlevé au kick et à l'air
+      let recPending = false;
+      if (autoRec && pass < 3 && origMetrics.kickRel !== undefined){
+        setProgress(0.92, "Passe " + (pass+1) + " — mesure kick & air…");
+        const lv = await bandRelLevels(work, sr);
+        const dK = origMetrics.kickRel - lv.kick;
+        const dA = origMetrics.airRel - lv.air;
+        if (dK > 0.3 && compK < 2.0){ compK = Math.min(2.0, compK + dK); recPending = true; }
+        if (dA > 0.3 && compA < 2.5){ compA = Math.min(2.5, compA + dA); recPending = true; }
       }
-      let stepDb = diff / slope;
-      if (stepDb > 6) stepDb = 6;              // pas de bond excessif
-      if (stepDb < -6) stepDb = -6;
-      pregainDb += stepDb;
+
+      if ((Math.abs(diff) <= 0.3 && !recPending) || pass === 3) break;
+      if (Math.abs(diff) > 0.3){
+        // Le limiteur absorbe une partie du gain : on estime la pente réelle
+        // (combien de LU gagnés par dB ajouté) et on corrige en conséquence.
+        let slope = 0.7;
+        if (tries.length >= 2){
+          const a = tries[tries.length-2], b = tries[tries.length-1];
+          if (Math.abs(b.g - a.g) > 0.05){
+            slope = (b.l - a.l) / (b.g - a.g);
+            if (!(slope > 0.15)) slope = 0.15;   // garde-fou (aussi contre NaN)
+            if (slope > 1) slope = 1;
+          }
+        }
+        let stepDb = diff / slope;
+        if (stepDb > 6) stepDb = 6;              // pas de bond excessif
+        if (stepDb < -6) stepDb = -6;
+        pregainDb += stepDb;
+      }
     }
 
     // Vérification True Peak finale + micro-trim de sécurité si nécessaire
@@ -1158,6 +1215,7 @@ async function masterize(){
 
     // Note pédagogique selon le résultat
     const notes = [];
+    if (autoRec && (compK > 0.05 || compA > 0.05)) notes.push("Récupération auto appliquée : kick +" + compK.toFixed(1) + " dB · air +" + compA.toFixed(1) + " dB (mesurée sur ce titre).");
     const missLu = targetLufs - outLoud.lufsI;
     if (Math.abs(missLu) > 0.5) notes.push("La cible n'a pas été atteinte exactement (" + (missLu > 0 ? "−" : "+") + Math.abs(missLu).toFixed(1) + " LU) : sur ce titre, la chaîne atteint sa limite musicale à ce réglage.");
     if (clipDb > 9) notes.push("Écrêtage important (" + clipDb.toFixed(1) + " dB) : écoutez si le kick reste propre. Si vous entendez du grain, essayez « Équilibré » ou une cible moins forte.");

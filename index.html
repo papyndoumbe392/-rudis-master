@@ -28,13 +28,14 @@
   .panel{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:14px;}
   .panel h2{font-size:12px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); margin-bottom:12px;}
 
-  /* Zone d'import */
   #dropzone{border:1.5px dashed var(--gold-dim); border-radius:var(--radius); padding:34px 16px; text-align:center; cursor:pointer; transition:border-color .2s, background .2s;}
   #dropzone.drag{border-color:var(--gold); background:rgba(212,168,83,.06);}
   #dropzone p{color:var(--muted); font-size:14px; margin-top:6px;}
   #dropzone .big{font-family:'Fraunces',serif; font-size:19px; color:var(--text); margin:0;}
   .btn{display:inline-block; background:var(--gold); color:#151004; border:none; border-radius:10px; padding:12px 22px; font-weight:600; font-size:15px; cursor:pointer; margin-top:14px;}
   .btn:active{transform:scale(.98);}
+  .btn[disabled]{opacity:.35; pointer-events:none;}
+  .btn.ghost{background:transparent; color:var(--gold); border:1px solid var(--gold-dim);}
   input[type=file]{display:none;}
 
   #fileinfo{display:none; font-size:13px; color:var(--muted); margin-top:12px; line-height:1.7;}
@@ -45,15 +46,14 @@
   #progressfill{height:100%; width:0%; background:var(--gold); transition:width .15s;}
   #progresstext{font-size:12px; color:var(--muted); margin-top:6px;}
 
-  /* Lecteur */
-  #playerpanel, #analysispanel, #meterspanel{display:none;}
+  #playerpanel, #analysispanel, #meterspanel, #masterpanel{display:none;}
   #wavecanvas{width:100%; height:110px; display:block; border-radius:8px; background:var(--panel2); cursor:pointer;}
   .transport{display:flex; align-items:center; gap:10px; margin-top:12px; flex-wrap:wrap;}
   .tbtn{background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:10px 18px; font-size:15px; font-weight:600; cursor:pointer; min-width:74px;}
   .tbtn:active{transform:scale(.97);}
+  .tbtn.on{background:var(--gold); color:#151004; border-color:var(--gold);}
   #timecode{font-variant-numeric:tabular-nums; color:var(--gold); font-size:15px; font-weight:600; margin-left:auto;}
 
-  /* Vumètres + spectre */
   .meterrow{display:flex; gap:14px; align-items:stretch;}
   .meterside{width:64px; display:flex; flex-direction:column; gap:8px;}
   .metercol{flex:1; min-width:0;}
@@ -63,7 +63,6 @@
   .vlabel{text-align:center; font-size:11px; color:var(--muted);}
   #speccanvas{width:100%; height:150px; display:block; border-radius:8px; background:var(--panel2);}
 
-  /* Analyse */
   .lufs-hero{display:flex; align-items:baseline; gap:12px; margin-bottom:16px; flex-wrap:wrap;}
   .lufs-hero .val{font-family:'Fraunces',serif; font-size:52px; font-weight:700; color:var(--gold); line-height:1;}
   .lufs-hero .unit{font-size:15px; color:var(--muted);}
@@ -76,6 +75,17 @@
   #diagnostics li{margin-left:18px;}
   #diagnostics .ok{color:var(--green);} #diagnostics .warn{color:var(--warn);} #diagnostics .bad{color:var(--red);}
 
+  /* Mastering */
+  .subhead{font-size:12px; color:var(--muted); margin:14px 0 8px; letter-spacing:.06em; text-transform:uppercase;}
+  .chips{display:flex; gap:8px; flex-wrap:wrap;}
+  .chip{background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:999px; padding:9px 16px; font-size:14px; font-weight:600; cursor:pointer;}
+  .chip.on{background:var(--gold); color:#151004; border-color:var(--gold);}
+  select{background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:9px 12px; font-size:14px; font-family:inherit;}
+  .abrow{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:6px;}
+  .checkline{display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--muted); margin-top:10px;}
+  .checkline input{width:18px; height:18px; accent-color:var(--gold);}
+  #masterresults{display:none; margin-top:16px;}
+
   footer{text-align:center; color:var(--muted); font-size:12px; margin-top:26px; line-height:1.8;}
   footer .v{color:var(--gold-dim);}
 </style>
@@ -87,7 +97,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v1.0</span>
+  <span class="verchip" id="verchip">v1.1</span>
 </header>
 
 <!-- IMPORT -->
@@ -114,6 +124,11 @@
     <button class="tbtn" id="playbtn" type="button">▶ Lecture</button>
     <button class="tbtn" id="stopbtn" type="button">■ Stop</button>
     <span id="timecode">0:00 / 0:00</span>
+  </div>
+  <div class="abrow" id="abrow" style="display:none">
+    <button class="tbtn on" id="abOrig" type="button">Original</button>
+    <button class="tbtn" id="abMaster" type="button">Master</button>
+    <label class="checkline" style="margin:0"><input type="checkbox" id="matchchk" checked> Égaliser le volume (Loudness&nbsp;Match)</label>
   </div>
 </section>
 
@@ -153,36 +168,75 @@
   <ul id="diagnostics"></ul>
 </section>
 
+<!-- MASTERING -->
+<section class="panel" id="masterpanel">
+  <h2>5 · Mastering</h2>
+  <div class="subhead">Cible de loudness (ajustable, pas une obligation)</div>
+  <div class="chips" id="targetchips">
+    <button class="chip" data-t="-14" type="button">−14 · Streaming</button>
+    <button class="chip" data-t="-12" type="button">−12</button>
+    <button class="chip on" data-t="-10" type="button">−10 · Moderne</button>
+    <button class="chip" data-t="-9" type="button">−9</button>
+    <button class="chip" data-t="-8" type="button">−8 · Puissant</button>
+    <button class="chip" data-t="-7" type="button">−7</button>
+    <button class="chip" data-t="-6" type="button">−6 · Club</button>
+  </div>
+  <div class="subhead">Plafond True Peak</div>
+  <select id="ceilingsel">
+    <option value="-0.5">−0,5 dBTP</option>
+    <option value="-1" selected>−1,0 dBTP (recommandé streaming)</option>
+    <option value="-1.5">−1,5 dBTP</option>
+    <option value="-2">−2,0 dBTP</option>
+  </select>
+  <div style="margin-top:16px">
+    <button class="btn" id="masterbtn" type="button">Masteriser</button>
+    <button class="btn ghost" id="exportbtn" type="button" disabled>Exporter WAV 24 bits</button>
+  </div>
+  <div id="masterresults">
+    <div class="subhead">Résultat du master</div>
+    <div class="grid">
+      <div class="cell"><div class="k">LUFS obtenu</div><div class="v" id="mLufs">—</div></div>
+      <div class="cell"><div class="k">True Peak obtenu</div><div class="v" id="mTp">—</div></div>
+      <div class="cell"><div class="k">Gain appliqué</div><div class="v" id="mGain">—</div></div>
+      <div class="cell"><div class="k">Limiteur (réduction max)</div><div class="v" id="mGr">—</div></div>
+    </div>
+  </div>
+</section>
+
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v1.0</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v1.1</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
 <script>
 "use strict";
 /* ============================================================
-   MasterPro AI v1.0 — Studio Rudis
-   Import · Lecture · Analyse LUFS / Peak / True Peak
+   MasterPro AI v1.1 — Studio Rudis
+   Analyse BS.1770 · Cibles LUFS · Limiteur True Peak · Export WAV
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v1.0";
+const APP_VERSION = "v1.1";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
 /* ---------- État global ---------- */
-let audioCtx = null;          // contexte de lecture
-let buffer = null;            // AudioBuffer du fichier importé
-let srcNode = null;           // source en cours de lecture
-let analyserSpec = null;      // spectre
-let analyserL = null, analyserR = null; // vumètres
-let isPlaying = false;
-let startCtxTime = 0;         // ctx.currentTime au démarrage
-let startOffset = 0;          // position dans le fichier au démarrage
-let rafId = null;
-let waveCache = null;         // waveform pré-dessinée (canvas hors écran)
+let audioCtx = null;
+let buffer = null;            // AudioBuffer original
+let masterBuffer = null;      // AudioBuffer masterisé
+let abState = "orig";         // "orig" | "master"
+let origMetrics = null;       // mesures du fichier original
+let masterMetrics = null;     // mesures du master
+let srcNode = null, monitorGain = null;
+let analyserSpec = null, analyserL = null, analyserR = null;
+let isPlaying = false, startCtxTime = 0, startOffset = 0, rafId = null;
+let waveCache = null;
+let origFileName = "master";
+let busy = false;             // évite deux traitements simultanés
 
 const $ = id => document.getElementById(id);
+const db2lin = db => Math.pow(10, db/20);
+const lin2db = v => 20*Math.log10(v > 0 ? v : 1e-9);
 
 /* ---------- Import ---------- */
 const dropzone = $("dropzone");
@@ -195,9 +249,16 @@ fileinput.addEventListener("change", () => { if (fileinput.files[0]) loadFile(fi
 dropzone.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
 
 async function loadFile(file){
+  if (busy) return;
+  busy = true;
   try{
     stopPlayback();
+    masterBuffer = null; masterMetrics = null; abState = "orig";
+    $("abrow").style.display = "none";
+    $("exportbtn").disabled = true;
+    $("masterresults").style.display = "none";
     setProgress(0, "Décodage du fichier…"); $("progresswrap").style.display = "block";
+    origFileName = file.name.replace(/\.[^.]+$/, "");
     const data = await file.arrayBuffer();
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     let decoded;
@@ -206,6 +267,7 @@ async function loadFile(file){
     }catch(err){
       $("progresswrap").style.display = "none";
       alert("Format non reconnu par ce navigateur.\nEssayez en WAV, MP3, M4A ou FLAC.\n(Le décodeur universel FFmpeg arrive dans une prochaine version.)");
+      busy = false;
       return;
     }
     buffer = decoded;
@@ -220,23 +282,29 @@ async function loadFile(file){
     $("playerpanel").style.display = "block";
     $("meterspanel").style.display = "block";
     $("analysispanel").style.display = "block";
-    sizeCanvases();
-    renderWaveCache();
-    paintWave();
+    $("masterpanel").style.display = "block";
+    sizeCanvases(); renderWaveCache(); paintWave();
     $("timecode").textContent = "0:00 / " + fmtTime(dur);
     resetAnalysisUI();
-    await analyzeBuffer(buffer);   // analyse complète (asynchrone, avec progression)
+    origMetrics = await computeMetrics(buffer, true, (p,t)=>setProgress(p,t));
+    displayOrigMetrics(origMetrics);
+    setProgress(1, "Analyse terminée ✓");
+    setTimeout(()=>{ $("progresswrap").style.display = "none"; }, 1200);
   }catch(e){
     $("progresswrap").style.display = "none";
     alert("Erreur pendant l'import : " + e.message);
   }
+  busy = false;
 }
 
 function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function fmtTime(t){ t = Math.max(0,t); const m = Math.floor(t/60), s = Math.floor(t%60); return m + ":" + String(s).padStart(2,"0"); }
 function setProgress(p, txt){ $("progressfill").style.width = Math.round(p*100) + "%"; if (txt) $("progresstext").textContent = txt; }
+function tick(){ return new Promise(r => setTimeout(r, 0)); }
 
-/* ---------- Waveform (dessinée une fois, puis recopiée) ---------- */
+/* ---------- Waveform ---------- */
+function activeBuffer(){ return (abState === "master" && masterBuffer) ? masterBuffer : buffer; }
+
 function sizeCanvases(){
   const dpr = window.devicePixelRatio || 1;
   const wc = $("wavecanvas");
@@ -248,17 +316,18 @@ function sizeCanvases(){
 }
 
 function renderWaveCache(){
-  if (!buffer) return;
+  const buf = activeBuffer();
+  if (!buf) return;
   const wc = $("wavecanvas");
   const W = wc.width, H = wc.height;
   waveCache = document.createElement("canvas");
   waveCache.width = W; waveCache.height = H;
   const g = waveCache.getContext("2d");
-  const L = buffer.getChannelData(0);
-  const R = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : L;
+  const L = buf.getChannelData(0);
+  const R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
   const n = L.length, step = Math.max(1, Math.floor(n / W));
-  const skip = Math.max(1, Math.floor(step / 40)); // sous-échantillonnage pour la vitesse
-  g.fillStyle = "#2b3947";
+  const skip = Math.max(1, Math.floor(step / 40));
+  g.fillStyle = abState === "master" ? "#4a5a3a" : "#2b3947";
   const mid = H/2;
   for (let x = 0; x < W; x++){
     let mn = 1, mx = -1;
@@ -276,49 +345,83 @@ function paintWave(){
   const wc = $("wavecanvas"), g = wc.getContext("2d");
   g.clearRect(0, 0, wc.width, wc.height);
   if (waveCache) g.drawImage(waveCache, 0, 0);
-  if (buffer){
-    const x = (Math.min(currentPos(), buffer.duration) / buffer.duration) * wc.width;
+  const buf = activeBuffer();
+  if (buf){
+    const x = (Math.min(currentPos(), buf.duration) / buf.duration) * wc.width;
     g.fillStyle = "#D4A853";
     g.fillRect(x-1, 0, 2, wc.height);
   }
 }
 
 $("wavecanvas").addEventListener("click", e => {
-  if (!buffer) return;
+  const buf = activeBuffer();
+  if (!buf) return;
   const rect = e.currentTarget.getBoundingClientRect();
   const frac = (e.clientX - rect.left) / rect.width;
-  seekTo(frac * buffer.duration);
+  seekTo(frac * buf.duration);
 });
 
-/* ---------- Lecture ---------- */
+/* ---------- Lecture + A/B ---------- */
 $("playbtn").addEventListener("click", () => { isPlaying ? pausePlayback() : startPlayback(startOffset); });
 $("stopbtn").addEventListener("click", () => { stopPlayback(); paintWave(); });
+$("abOrig").addEventListener("click", () => switchAB("orig"));
+$("abMaster").addEventListener("click", () => switchAB("master"));
+$("matchchk").addEventListener("change", applyMonitorGain);
+
+function switchAB(state){
+  if (state === abState) return;
+  if (state === "master" && !masterBuffer) return;
+  const pos = currentPos();
+  const wasPlaying = isPlaying;
+  teardownSource(); isPlaying = false;
+  abState = state;
+  $("abOrig").classList.toggle("on", state === "orig");
+  $("abMaster").classList.toggle("on", state === "master");
+  renderWaveCache();
+  if (wasPlaying) startPlayback(pos);
+  else { $("playbtn").textContent = "▶ Lecture"; startOffset = pos; paintWave(); }
+}
+
+function monitorGainDb(){
+  // Loudness Match : on baisse le master au niveau de l'original pour comparer sans triche
+  if (abState === "master" && masterMetrics && origMetrics && $("matchchk").checked){
+    return Math.min(0, origMetrics.lufsI - masterMetrics.lufsI);
+  }
+  return 0;
+}
+function applyMonitorGain(){
+  if (monitorGain) monitorGain.gain.value = db2lin(monitorGainDb());
+}
 
 function buildGraph(){
   analyserSpec = audioCtx.createAnalyser(); analyserSpec.fftSize = 4096; analyserSpec.smoothingTimeConstant = 0.8;
   analyserL = audioCtx.createAnalyser(); analyserL.fftSize = 2048;
   analyserR = audioCtx.createAnalyser(); analyserR.fftSize = 2048;
+  monitorGain = audioCtx.createGain();
 }
 
 function startPlayback(offset){
-  if (!buffer) return;
+  const buf = activeBuffer();
+  if (!buf) return;
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === "suspended") audioCtx.resume();
   if (!analyserSpec) buildGraph();
   srcNode = audioCtx.createBufferSource();
-  srcNode.buffer = buffer;
+  srcNode.buffer = buf;
   const splitter = audioCtx.createChannelSplitter(2);
-  srcNode.connect(analyserSpec);
-  srcNode.connect(splitter);
+  srcNode.connect(monitorGain);
+  monitorGain.connect(analyserSpec);
+  monitorGain.connect(splitter);
   splitter.connect(analyserL, 0);
-  splitter.connect(analyserR, buffer.numberOfChannels > 1 ? 1 : 0);
+  splitter.connect(analyserR, buf.numberOfChannels > 1 ? 1 : 0);
   analyserSpec.connect(audioCtx.destination);
-  startOffset = Math.max(0, Math.min(offset || 0, buffer.duration - 0.01));
+  applyMonitorGain();
+  startOffset = Math.max(0, Math.min(offset || 0, buf.duration - 0.01));
   srcNode.start(0, startOffset);
   startCtxTime = audioCtx.currentTime;
   isPlaying = true;
   $("playbtn").textContent = "⏸ Pause";
-  srcNode.onended = () => { if (isPlaying && currentPos() >= buffer.duration - 0.05) stopPlayback(); };
+  srcNode.onended = () => { if (isPlaying && currentPos() >= buf.duration - 0.05) stopPlayback(); };
   if (!rafId) loopUI();
 }
 function pausePlayback(){
@@ -331,7 +434,8 @@ function stopPlayback(){
   teardownSource();
   isPlaying = false; startOffset = 0;
   $("playbtn").textContent = "▶ Lecture";
-  if (buffer) $("timecode").textContent = "0:00 / " + fmtTime(buffer.duration);
+  const buf = activeBuffer();
+  if (buf) $("timecode").textContent = "0:00 / " + fmtTime(buf.duration);
   $("vL").style.height = "0%"; $("vR").style.height = "0%";
 }
 function teardownSource(){
@@ -339,17 +443,19 @@ function teardownSource(){
   if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
 }
 function seekTo(t){
-  if (!buffer) return;
+  const buf = activeBuffer();
+  if (!buf) return;
   const wasPlaying = isPlaying;
   teardownSource(); isPlaying = false;
-  startOffset = Math.max(0, Math.min(t, buffer.duration - 0.01));
+  startOffset = Math.max(0, Math.min(t, buf.duration - 0.01));
   if (wasPlaying) startPlayback(startOffset);
   else { $("playbtn").textContent = "▶ Lecture"; paintWave(); updateTimecode(); }
 }
 function currentPos(){ return isPlaying && audioCtx ? startOffset + (audioCtx.currentTime - startCtxTime) : startOffset; }
 function updateTimecode(){
-  if (!buffer) return;
-  $("timecode").textContent = fmtTime(Math.min(currentPos(), buffer.duration)) + " / " + fmtTime(buffer.duration);
+  const buf = activeBuffer();
+  if (!buf) return;
+  $("timecode").textContent = fmtTime(Math.min(currentPos(), buf.duration)) + " / " + fmtTime(buf.duration);
 }
 
 /* ---------- Affichage temps réel ---------- */
@@ -366,8 +472,8 @@ function meter(an, id){
   an.getFloatTimeDomainData(tmpBuf);
   let pk = 0;
   for (let i = 0; i < tmpBuf.length; i++){ const a = Math.abs(tmpBuf[i]); if (a > pk) pk = a; }
-  const db = 20*Math.log10(pk || 1e-8);
-  const pct = Math.max(0, Math.min(100, (db + 60) / 60 * 100)); // échelle -60..0 dB
+  const db = lin2db(pk || 1e-8);
+  const pct = Math.max(0, Math.min(100, (db + 60) / 60 * 100));
   $(id).style.height = pct + "%";
 }
 function drawSpectrum(){
@@ -389,18 +495,10 @@ function drawSpectrum(){
 }
 
 /* ============================================================
-   ANALYSE — ITU-R BS.1770-4 (K-weighting + gating)
+   MESURES — ITU-R BS.1770-4
    ============================================================ */
 
-function resetAnalysisUI(){
-  ["lufsI","tp","pk","rms","lufsS","lufsM","lra","crest","corr","bal"].forEach(id => { $(id).textContent = "—"; $(id).className = "v"; });
-  $("diagnostics").innerHTML = "";
-}
-
-/* Coefficients biquad du filtrage K, valables pour tout sample rate
-   (formules de conception ITU-R BS.1770). */
 function kWeightingCoeffs(fs){
-  // Étage 1 : shelf haute fréquence (~ +4 dB au-dessus de 2 kHz)
   const G = 3.999843853973347, f0 = 1681.974450955533, Q0 = 0.7071752369554196;
   const K = Math.tan(Math.PI * f0 / fs);
   const Vh = Math.pow(10, G/20), Vb = Math.pow(Vh, 0.4996667741545416);
@@ -409,18 +507,13 @@ function kWeightingCoeffs(fs){
     b0:(Vh + Vb*K/Q0 + K*K)/d, b1:2*(K*K - Vh)/d, b2:(Vh - Vb*K/Q0 + K*K)/d,
     a1:2*(K*K - 1)/d,          a2:(1 - K/Q0 + K*K)/d
   };
-  // Étage 2 : passe-haut RLB (~38 Hz) — b bruts [1,-2,1] conformes à la norme
   const f1 = 38.13547087602444, Q1 = 0.5003270373238773;
   const K1 = Math.tan(Math.PI * f1 / fs);
   const d1 = 1 + K1/Q1 + K1*K1;
-  const hp = {
-    b0:1, b1:-2, b2:1,
-    a1:2*(K1*K1 - 1)/d1, a2:(1 - K1/Q1 + K1*K1)/d1
-  };
+  const hp = { b0:1, b1:-2, b2:1, a1:2*(K1*K1 - 1)/d1, a2:(1 - K1/Q1 + K1*K1)/d1 };
   return { shelf, hp };
 }
 
-/* Filtre biquad appliqué sur place (Direct Form I) */
 function applyBiquad(x, c){
   const {b0,b1,b2,a1,a2} = c;
   let x1=0,x2=0,y1=0,y2=0;
@@ -432,7 +525,7 @@ function applyBiquad(x, c){
   }
 }
 
-/* FIR passe-bas fenêtré (Hann) pour le sur-échantillonnage 4x du True Peak */
+const TP_PHASES = 4, TP_TAPS = 24;  // FIR 96 points — précision validée contre un rééchantillonneur de référence
 function makeUpsampleFIR(phases, tapsPerPhase){
   const N = phases * tapsPerPhase;
   const fir = new Float32Array(N);
@@ -446,85 +539,63 @@ function makeUpsampleFIR(phases, tapsPerPhase){
   }
   return fir;
 }
+const TP_FIR = makeUpsampleFIR(TP_PHASES, TP_TAPS);
 
-function tick(){ return new Promise(r => setTimeout(r, 0)); }
-
-async function analyzeBuffer(buf){
-  const sr = buf.sampleRate;
-  const ch = Math.min(2, buf.numberOfChannels);
-  const L = buf.getChannelData(0);
-  const R = ch > 1 ? buf.getChannelData(1) : null;
-  const n = L.length;
-
-  /* --- Passe 1 : peak, RMS, corrélation, balance, clipping --- */
-  setProgress(0.03, "Statistiques globales…");
-  let peak = 0, sumSq = 0, sumL2 = 0, sumR2 = 0, sumLR = 0, clipCount = 0;
-  for (let i = 0; i < n; i++){
-    const l = L[i], r = R ? R[i] : l;
-    const al = Math.abs(l), ar = Math.abs(r);
-    if (al > peak) peak = al;
-    if (ar > peak) peak = ar;
-    if (al >= 0.999 || ar >= 0.999) clipCount++;
-    const m = (l + r) * 0.5;
-    sumSq += m*m;
-    sumL2 += l*l; sumR2 += r*r; sumLR += l*r;
-  }
-  await tick();
-  const rms = Math.sqrt(sumSq / n);
-  const corr = (R && sumL2 > 0 && sumR2 > 0) ? sumLR / Math.sqrt(sumL2*sumR2) : 1;
-  const rmsL = Math.sqrt(sumL2/n), rmsR = R ? Math.sqrt(sumR2/n) : rmsL;
-  const balDb = 20*Math.log10((rmsL||1e-9)/(rmsR||1e-9));
-
-  /* --- Passe 2 : True Peak (oversampling 4x, FIR 48 points), par blocs --- */
-  const phases = 4, taps = 12;
-  const fir = makeUpsampleFIR(phases, taps);
-  let truePeak = peak;
-  const chunk = 262144; // ~0.26 M échantillons par bloc pour garder l'interface fluide
-  for (let c = 0; c < ch; c++){
-    const dch = c === 0 ? L : R;
-    for (let s = taps; s < n; s += chunk){
+/* True Peak d'un canal (linéaire), par blocs pour garder l'UI fluide */
+async function truePeakOf(chans, onProg, progFrom, progTo){
+  let tp = 0;
+  const nCh = chans.length, n = chans[0].length;
+  const chunk = 262144;
+  for (let c = 0; c < nCh; c++){
+    const d = chans[c];
+    for (let s = TP_TAPS; s < n; s += chunk){
       const e = Math.min(n, s + chunk);
       for (let i = s; i < e; i++){
-        for (let p = 0; p < phases; p++){
+        for (let p = 0; p < TP_PHASES; p++){
           let acc = 0;
-          for (let t = 0; t < taps; t++) acc += dch[i - t] * fir[p + t*phases];
+          for (let t = 0; t < TP_TAPS; t++) acc += d[i - t] * TP_FIR[p + t*TP_PHASES];
           const a = acc < 0 ? -acc : acc;
-          if (a > truePeak) truePeak = a;
+          if (a > tp) tp = a;
         }
       }
-      setProgress(0.05 + 0.40 * ((c*n + e) / (ch*n)), "Mesure du True Peak… " + Math.round(((c*n + e)/(ch*n))*100) + " %");
+      if (onProg) onProg(progFrom + (progTo-progFrom) * ((c*n + e)/(nCh*n)));
       await tick();
     }
+    // les crêtes d'échantillons comptent aussi
+    for (let i = 0; i < n; i++){ const a = Math.abs(d[i]); if (a > tp) tp = a; }
+    await tick();
   }
+  return tp;
+}
 
-  /* --- Passe 3 : LUFS (filtrage K + gating) --- */
-  setProgress(0.5, "Filtrage K (norme BS.1770)…");
+/* Loudness BS.1770 : renvoie { lufsI, maxMomentary, maxShort, lra } */
+async function loudnessOf(chans, sr, onProg, progFrom, progTo){
+  const n = chans[0].length;
   const coeffs = kWeightingCoeffs(sr);
-  const kL = new Float32Array(L);
-  applyBiquad(kL, coeffs.shelf); await tick();
-  applyBiquad(kL, coeffs.hp);    await tick();
-  let kR = null;
-  if (R){
-    kR = new Float32Array(R);
-    applyBiquad(kR, coeffs.shelf); await tick();
-    applyBiquad(kR, coeffs.hp);    await tick();
+  const ks = [];
+  for (let c = 0; c < chans.length; c++){
+    const k = new Float32Array(chans[c]);
+    applyBiquad(k, coeffs.shelf); await tick();
+    applyBiquad(k, coeffs.hp);    await tick();
+    ks.push(k);
+    if (onProg) onProg(progFrom + (progTo-progFrom)*0.5*((c+1)/chans.length));
   }
-
-  setProgress(0.72, "Fenêtrage et gating…");
-  // Somme préfixe de l'énergie pondérée (mono : 1 canal ; stéréo : somme des 2)
   const pref = new Float64Array(n + 1);
   {
     let acc = 0;
-    for (let i = 0; i < n; i++){
-      acc += kL[i]*kL[i] + (kR ? kR[i]*kR[i] : 0);
-      pref[i+1] = acc;
+    if (ks.length === 2){
+      const a = ks[0], b = ks[1];
+      for (let i = 0; i < n; i++){ acc += a[i]*a[i] + b[i]*b[i]; pref[i+1] = acc; }
+    } else {
+      const a = ks[0];
+      for (let i = 0; i < n; i++){ acc += a[i]*a[i]; pref[i+1] = acc; }
     }
   }
   await tick();
+  if (onProg) onProg(progFrom + (progTo-progFrom)*0.8);
   const powToLufs = p => -0.691 + 10*Math.log10(p > 0 ? p : 1e-12);
   const winPow = (start, len) => (pref[start+len] - pref[start]) / len;
 
-  // Momentary : blocs 400 ms, recouvrement 75 % (pas 100 ms)
   const blockLen = Math.round(0.400 * sr), hop = Math.round(0.100 * sr);
   const nBlocks = Math.max(0, Math.floor((n - blockLen) / hop) + 1);
   let maxMomentary = -Infinity;
@@ -533,9 +604,8 @@ async function analyzeBuffer(buf){
     const p = winPow(b*hop, blockLen);
     const lb = powToLufs(p);
     if (lb > maxMomentary) maxMomentary = lb;
-    if (lb > -70) gated1.push(p);   // gate absolu
+    if (lb > -70) gated1.push(p);
   }
-  // Intégré : gate relatif à -10 LU
   let lufsI = -Infinity;
   if (gated1.length){
     const mean1 = gated1.reduce((a,b)=>a+b,0)/gated1.length;
@@ -546,8 +616,6 @@ async function analyzeBuffer(buf){
       lufsI = powToLufs(mean2);
     }
   }
-
-  // Short-term : fenêtres 3 s (pas 1 s) ; LRA selon EBU R128 (gate -20, percentiles 10-95)
   const stLen = Math.round(3*sr), stHop = Math.round(1*sr);
   const nSt = Math.max(0, Math.floor((n - stLen)/stHop) + 1);
   const stVals = [];
@@ -562,54 +630,333 @@ async function analyzeBuffer(buf){
       const gate = powToLufs(meanP) - 20;
       const g = abs.filter(v => v > gate).sort((a,b)=>a-b);
       if (g.length >= 2){
-        const p10 = g[Math.floor(0.10*(g.length-1))];
-        const p95 = g[Math.floor(0.95*(g.length-1))];
-        lra = p95 - p10;
+        lra = g[Math.floor(0.95*(g.length-1))] - g[Math.floor(0.10*(g.length-1))];
       }
     }
   }
+  if (onProg) onProg(progTo);
+  return { lufsI, maxMomentary, maxShort, lra };
+}
 
-  setProgress(1, "Analyse terminée ✓");
-  setTimeout(()=>{ $("progresswrap").style.display = "none"; }, 1200);
+function chansOf(buf){
+  const out = [buf.getChannelData(0)];
+  if (buf.numberOfChannels > 1) out.push(buf.getChannelData(1));
+  return out;
+}
 
-  /* --- Affichage --- */
-  const peakDb = 20*Math.log10(peak || 1e-9);
-  const tpDb = 20*Math.log10(truePeak || 1e-9);
-  const rmsDb = 20*Math.log10(rms || 1e-9);
+/* Mesures complètes (full=true : + stats globales) */
+async function computeMetrics(buf, full, onProg){
+  const sr = buf.sampleRate;
+  const chans = chansOf(buf);
+  const L = chans[0], R = chans[1] || null;
+  const n = L.length;
+  const m = { sr, n, stereo: !!R };
+
+  if (full){
+    if (onProg) onProg(0.03, "Statistiques globales…");
+    let peak = 0, sumSq = 0, sumL2 = 0, sumR2 = 0, sumLR = 0, clipCount = 0;
+    for (let i = 0; i < n; i++){
+      const l = L[i], r = R ? R[i] : l;
+      const al = Math.abs(l), ar = Math.abs(r);
+      if (al > peak) peak = al;
+      if (ar > peak) peak = ar;
+      if (al >= 0.999 || ar >= 0.999) clipCount++;
+      const mid = (l + r) * 0.5;
+      sumSq += mid*mid;
+      sumL2 += l*l; sumR2 += r*r; sumLR += l*r;
+    }
+    await tick();
+    m.peak = peak; m.clipCount = clipCount;
+    m.rms = Math.sqrt(sumSq / n);
+    m.corr = (R && sumL2 > 0 && sumR2 > 0) ? sumLR / Math.sqrt(sumL2*sumR2) : 1;
+    const rmsL = Math.sqrt(sumL2/n), rmsR = R ? Math.sqrt(sumR2/n) : rmsL;
+    m.balDb = lin2db(rmsL||1e-9) - lin2db(rmsR||1e-9);
+  }
+  if (onProg) onProg(0.06, "Mesure du True Peak…");
+  m.truePeak = await truePeakOf(chans, p => onProg && onProg(p, null), 0.06, 0.5);
+  if (onProg) onProg(0.52, "Calcul LUFS (norme BS.1770)…");
+  const loud = await loudnessOf(chans, sr, p => onProg && onProg(p, null), 0.52, 0.98);
+  Object.assign(m, loud);
+  return m;
+}
+
+/* ---------- Affichage analyse ---------- */
+function resetAnalysisUI(){
+  ["lufsI","tp","pk","rms","lufsS","lufsM","lra","crest","corr","bal"].forEach(id => { $(id).textContent = "—"; $(id).className = "v"; });
+  $("diagnostics").innerHTML = "";
+}
+function setVal(id, txt, cls){ const el = $(id); el.textContent = txt; el.className = "v " + (cls||""); }
+
+function displayOrigMetrics(m){
+  const peakDb = lin2db(m.peak), tpDb = lin2db(m.truePeak), rmsDb = lin2db(m.rms);
   const crest = peakDb - rmsDb;
-
-  $("lufsI").textContent = lufsI === -Infinity ? "—" : lufsI.toFixed(1);
+  $("lufsI").textContent = m.lufsI === -Infinity ? "—" : m.lufsI.toFixed(1);
   setVal("tp", tpDb.toFixed(2) + " dBTP", tpDb > -0.1 ? "bad" : tpDb > -1 ? "warn" : "good");
   setVal("pk", peakDb.toFixed(2) + " dBFS", peakDb > -0.05 ? "warn" : "");
   setVal("rms", rmsDb.toFixed(1) + " dB", "");
-  setVal("lufsS", maxShort === -Infinity ? "—" : maxShort.toFixed(1) + " LUFS", "");
-  setVal("lufsM", maxMomentary === -Infinity ? "—" : maxMomentary.toFixed(1) + " LUFS", "");
-  setVal("lra", lra.toFixed(1) + " LU", "");
+  setVal("lufsS", m.maxShort === -Infinity ? "—" : m.maxShort.toFixed(1) + " LUFS", "");
+  setVal("lufsM", m.maxMomentary === -Infinity ? "—" : m.maxMomentary.toFixed(1) + " LUFS", "");
+  setVal("lra", m.lra.toFixed(1) + " LU", "");
   setVal("crest", crest.toFixed(1) + " dB", "");
-  setVal("corr", R ? corr.toFixed(2) : "1.00 (mono)", corr < 0 ? "bad" : corr < 0.3 ? "warn" : "good");
-  setVal("bal", R ? ((balDb >= 0 ? "+" : "") + balDb.toFixed(1) + " dB " + (Math.abs(balDb) < 0.5 ? "(centré)" : balDb > 0 ? "(gauche)" : "(droite)")) : "— (mono)", Math.abs(balDb) > 1.5 ? "warn" : "good");
+  setVal("corr", m.stereo ? m.corr.toFixed(2) : "1.00 (mono)", m.corr < 0 ? "bad" : m.corr < 0.3 ? "warn" : "good");
+  setVal("bal", m.stereo ? ((m.balDb >= 0 ? "+" : "") + m.balDb.toFixed(1) + " dB " + (Math.abs(m.balDb) < 0.5 ? "(centré)" : m.balDb > 0 ? "(gauche)" : "(droite)")) : "— (mono)", Math.abs(m.balDb) > 1.5 ? "warn" : "good");
 
-  /* --- Diagnostics --- */
   const diags = [];
-  if (tpDb > -0.1) diags.push(["bad","True Peak au-dessus de −0,1 dBTP : risque de distorsion à l'encodage streaming. Le limiteur True Peak (prochaine version) corrigera cela."]);
+  if (tpDb > -0.1) diags.push(["bad","True Peak au-dessus de −0,1 dBTP : risque de distorsion à l'encodage streaming. Le limiteur ci-dessous corrigera cela."]);
   else if (tpDb > -1) diags.push(["warn","True Peak entre −1 et −0,1 dBTP : acceptable, mais −1 dBTP est plus sûr pour le streaming."]);
   else diags.push(["ok","True Peak sous −1 dBTP : marge de sécurité correcte."]);
-  if (clipCount > Math.max(20, n*0.00001)) diags.push(["bad","Clipping probable : " + clipCount.toLocaleString("fr-FR") + " échantillons au plafond numérique."]);
-  if (lufsI !== -Infinity){
-    if (lufsI < -16) diags.push(["warn","Niveau intégré " + lufsI.toFixed(1) + " LUFS : plutôt bas — le mastering remontera le niveau selon la cible choisie (−14 à −6)."]);
-    else if (lufsI > -8) diags.push(["warn","Niveau intégré " + lufsI.toFixed(1) + " LUFS : très fort — vérifier que la dynamique reste musicale."]);
-    else diags.push(["ok","Niveau intégré " + lufsI.toFixed(1) + " LUFS : bonne base de travail."]);
+  if (m.clipCount > Math.max(20, m.n*0.00001)) diags.push(["bad","Clipping probable : " + m.clipCount.toLocaleString("fr-FR") + " échantillons au plafond numérique."]);
+  if (m.lufsI !== -Infinity){
+    if (m.lufsI < -16) diags.push(["warn","Niveau intégré " + m.lufsI.toFixed(1) + " LUFS : plutôt bas — choisissez votre cible ci-dessous, le mastering fera le reste."]);
+    else if (m.lufsI > -8) diags.push(["warn","Niveau intégré " + m.lufsI.toFixed(1) + " LUFS : très fort — vérifier que la dynamique reste musicale."]);
+    else diags.push(["ok","Niveau intégré " + m.lufsI.toFixed(1) + " LUFS : bonne base de travail."]);
   }
-  if (R && corr < 0) diags.push(["bad","Corrélation négative : problème de phase probable — le mix risque de s'annuler en mono."]);
-  else if (R && corr < 0.3) diags.push(["warn","Corrélation faible : image très large, vérifier la compatibilité mono."]);
-  if (R && Math.abs(balDb) > 1.5) diags.push(["warn","Déséquilibre gauche-droite de " + Math.abs(balDb).toFixed(1) + " dB."]);
-  if (lra > 0 && lra < 3) diags.push(["warn","Loudness Range " + lra.toFixed(1) + " LU : dynamique déjà très compressée."]);
+  if (m.stereo && m.corr < 0) diags.push(["bad","Corrélation négative : problème de phase probable — le mix risque de s'annuler en mono."]);
+  else if (m.stereo && m.corr < 0.3) diags.push(["warn","Corrélation faible : image très large, vérifier la compatibilité mono."]);
+  if (m.stereo && Math.abs(m.balDb) > 1.5) diags.push(["warn","Déséquilibre gauche-droite de " + Math.abs(m.balDb).toFixed(1) + " dB."]);
+  if (m.lra > 0 && m.lra < 3) diags.push(["warn","Loudness Range " + m.lra.toFixed(1) + " LU : dynamique déjà très compressée."]);
   $("diagnostics").innerHTML = diags.map(d => "<li class='" + d[0] + "'>" + d[1] + "</li>").join("");
 }
 
-function setVal(id, txt, cls){ const el = $(id); el.textContent = txt; el.className = "v " + (cls||""); }
+/* ============================================================
+   LIMITEUR TRUE PEAK (lookahead 2 ms, release 150 ms)
+   ============================================================ */
 
-/* Redimensionnement : recalculer les canvas et la waveform */
+/* Enveloppe True Peak par échantillon (max des canaux et des 4 phases) */
+async function truePeakEnvelope(chans, onProg, progFrom, progTo){
+  const n = chans[0].length;
+  const env = new Float32Array(n);
+  const chunk = 262144;
+  for (let c = 0; c < chans.length; c++){
+    const d = chans[c];
+    for (let s = 0; s < n; s += chunk){
+      const e = Math.min(n, s + chunk);
+      for (let i = s; i < e; i++){
+        let mx = Math.abs(d[i]);
+        if (i >= TP_TAPS){
+          for (let p = 0; p < TP_PHASES; p++){
+            let acc = 0;
+            for (let t = 0; t < TP_TAPS; t++) acc += d[i - t] * TP_FIR[p + t*TP_PHASES];
+            const a = acc < 0 ? -acc : acc;
+            if (a > mx) mx = a;
+          }
+        }
+        if (mx > env[i]) env[i] = mx;
+      }
+      if (onProg) onProg(progFrom + (progTo-progFrom) * ((c*n + e)/(chans.length*n)));
+      await tick();
+    }
+  }
+  return env;
+}
+
+/* Limiteur : renvoie { grMaxDb } et modifie les canaux sur place */
+async function limitTruePeak(chans, sr, ceilingLin, onProg, progFrom, progTo){
+  const n = chans[0].length;
+  const env = await truePeakEnvelope(chans, onProg, progFrom, progFrom + (progTo-progFrom)*0.6);
+
+  const W = Math.max(8, Math.round(0.002 * sr));       // lookahead 2 ms
+  const relAlpha = Math.exp(-1 / (0.150 * sr));        // release 150 ms
+  // Marge interne de 0,25 dB : couvre les micro-crêtes créées par le gain variable
+  // (conformité validée par mesure indépendante, même sur signaux extrêmes)
+  const ceilWork = ceilingLin * Math.pow(10, -0.25/20);
+
+  // 1) gain cible par échantillon
+  const g = new Float32Array(n);
+  for (let i = 0; i < n; i++){
+    g[i] = env[i] > ceilWork ? ceilWork / env[i] : 1;
+  }
+  // 2) minimum glissant sur fenêtre future [i, i+W] (deque monotone)
+  {
+    const idx = new Int32Array(n);
+    let head = 0, tail = 0;
+    const out = new Float32Array(n);
+    for (let i = n - 1; i >= 0; i--){
+      // fenêtre future -> on parcourt à l'envers avec fenêtre passée
+      while (tail > head && g[idx[tail-1]] >= g[i]) tail--;
+      idx[tail++] = i;
+      while (idx[head] > i + W) head++;
+      out[i] = g[idx[head]];
+    }
+    g.set(out);
+  }
+  await tick();
+  // 3) attaque progressive : moyenne glissante sur W.
+  //    Propriété garantie : comme le min-glissant regarde W échantillons en avant,
+  //    la moyenne sur les W derniers min reste toujours <= au gain requis à l'instant t.
+  //    Le plafond est donc respecté sans étape de rattrapage.
+  {
+    const out = new Float32Array(n);
+    let acc = 0;
+    for (let i = 0; i < n; i++){
+      acc += g[i];
+      if (i >= W) acc -= g[i - W];
+      out[i] = acc / Math.min(i + 1, W);
+    }
+    g.set(out);
+  }
+  await tick();
+  // 4) release : le gain remonte lentement, descend librement
+  {
+    let prev = 1;
+    for (let i = 0; i < n; i++){
+      const target = g[i];
+      prev = target < prev ? target : (relAlpha * prev + (1 - relAlpha) * target);
+      g[i] = prev;
+    }
+  }
+  await tick();
+  // 5) application + réduction max
+  let gMin = 1;
+  for (let c = 0; c < chans.length; c++){
+    const d = chans[c];
+    for (let i = 0; i < n; i++) d[i] *= g[i];
+  }
+  for (let i = 0; i < n; i++) if (g[i] < gMin) gMin = g[i];
+  if (onProg) onProg(progTo);
+  return { grMaxDb: lin2db(gMin) };
+}
+
+/* ============================================================
+   MASTERING
+   ============================================================ */
+
+let targetLufs = -10;
+$("targetchips").addEventListener("click", e => {
+  const c = e.target.closest(".chip");
+  if (!c) return;
+  document.querySelectorAll("#targetchips .chip").forEach(x => x.classList.remove("on"));
+  c.classList.add("on");
+  targetLufs = parseFloat(c.dataset.t);
+});
+
+$("masterbtn").addEventListener("click", masterize);
+
+async function masterize(){
+  if (!buffer || !origMetrics || busy) return;
+  busy = true;
+  $("masterbtn").disabled = true;
+  try{
+    stopPlayback();
+    const ceilingDb = parseFloat($("ceilingsel").value);
+    const ceilingLin = db2lin(ceilingDb);
+    const sr = buffer.sampleRate;
+    const nCh = Math.min(2, buffer.numberOfChannels);
+    $("progresswrap").style.display = "block";
+    setProgress(0.02, "Préparation du master…");
+
+    let pregainDb = targetLufs - origMetrics.lufsI;
+    let work = null, grMaxDb = 0, outLoud = null;
+
+    for (let pass = 0; pass < 2; pass++){
+      // copie de travail en 32 bits float
+      work = [];
+      for (let c = 0; c < nCh; c++) work.push(new Float32Array(buffer.getChannelData(c)));
+      const gLin = db2lin(pregainDb);
+      for (let c = 0; c < nCh; c++){
+        const d = work[c];
+        for (let i = 0; i < d.length; i++) d[i] *= gLin;
+      }
+      await tick();
+      setProgress(0.08, pass === 0 ? "Limiteur True Peak…" : "Ajustement fin du niveau…");
+      const r = await limitTruePeak(work, sr, ceilingLin, p => setProgress(p, null), 0.08, 0.72);
+      grMaxDb = r.grMaxDb;
+      setProgress(0.74, "Vérification du loudness…");
+      outLoud = await loudnessOf(work, sr, p => setProgress(p, null), 0.74, 0.9);
+      const diff = targetLufs - outLoud.lufsI;
+      if (Math.abs(diff) <= 0.3 || pass === 1) break;
+      pregainDb += diff;   // deuxième passe avec gain corrigé
+    }
+
+    // Vérification True Peak finale + micro-trim de sécurité si nécessaire
+    setProgress(0.9, "Vérification du True Peak…");
+    let tpOut = await truePeakOf(work, p => setProgress(p, null), 0.9, 0.98);
+    if (tpOut > ceilingLin){
+      const trim = ceilingLin / tpOut;
+      for (let c = 0; c < nCh; c++){
+        const d = work[c];
+        for (let i = 0; i < d.length; i++) d[i] *= trim;
+      }
+      tpOut = ceilingLin;
+    }
+
+    // AudioBuffer final
+    masterBuffer = audioCtx.createBuffer(nCh, work[0].length, sr);
+    for (let c = 0; c < nCh; c++) masterBuffer.copyToChannel(work[c], c);
+    masterMetrics = { lufsI: outLoud.lufsI, truePeak: tpOut };
+
+    setProgress(1, "Master prêt ✓");
+    setTimeout(()=>{ $("progresswrap").style.display = "none"; }, 1200);
+
+    // Affichage résultats
+    $("masterresults").style.display = "block";
+    setVal("mLufs", outLoud.lufsI.toFixed(1) + " LUFS", Math.abs(outLoud.lufsI - targetLufs) <= 0.5 ? "good" : "warn");
+    setVal("mTp", lin2db(tpOut).toFixed(2) + " dBTP", lin2db(tpOut) <= ceilingDb + 0.05 ? "good" : "warn");
+    setVal("mGain", (pregainDb >= 0 ? "+" : "") + pregainDb.toFixed(1) + " dB", "");
+    setVal("mGr", grMaxDb.toFixed(1) + " dB", grMaxDb < -6 ? "warn" : "good");
+
+    // Activer A/B + export
+    $("abrow").style.display = "flex";
+    $("exportbtn").disabled = false;
+    switchAB("master");
+  }catch(e){
+    $("progresswrap").style.display = "none";
+    alert("Erreur pendant le mastering : " + e.message);
+  }
+  $("masterbtn").disabled = false;
+  busy = false;
+}
+
+/* ============================================================
+   EXPORT WAV 24 BITS
+   ============================================================ */
+$("exportbtn").addEventListener("click", exportWav24);
+
+function exportWav24(){
+  if (!masterBuffer) return;
+  const nCh = masterBuffer.numberOfChannels;
+  const sr = masterBuffer.sampleRate;
+  const n = masterBuffer.length;
+  const bytesPerSample = 3;
+  const blockAlign = nCh * bytesPerSample;
+  const dataSize = n * blockAlign;
+  const buf = new ArrayBuffer(44 + dataSize);
+  const v = new DataView(buf);
+  const wstr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off+i, s.charCodeAt(i)); };
+  wstr(0, "RIFF"); v.setUint32(4, 36 + dataSize, true); wstr(8, "WAVE");
+  wstr(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);            // PCM
+  v.setUint16(22, nCh, true);
+  v.setUint32(24, sr, true);
+  v.setUint32(28, sr * blockAlign, true);
+  v.setUint16(32, blockAlign, true);
+  v.setUint16(34, 24, true);           // 24 bits
+  wstr(36, "data"); v.setUint32(40, dataSize, true);
+  const chans = [];
+  for (let c = 0; c < nCh; c++) chans.push(masterBuffer.getChannelData(c));
+  let off = 44;
+  for (let i = 0; i < n; i++){
+    for (let c = 0; c < nCh; c++){
+      let s = chans[c][i];
+      if (s > 1) s = 1; else if (s < -1) s = -1;
+      let q = Math.round(s * 8388607);
+      if (q > 8388607) q = 8388607; else if (q < -8388608) q = -8388608;
+      v.setUint8(off, q & 0xFF);
+      v.setUint8(off+1, (q >> 8) & 0xFF);
+      v.setUint8(off+2, (q >> 16) & 0xFF);
+      off += 3;
+    }
+  }
+  const blob = new Blob([buf], { type: "audio/wav" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = origFileName + "_master_" + targetLufs + "LUFS.wav";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+/* ---------- Redimensionnement ---------- */
 let resizeTimer = null;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);

@@ -95,6 +95,9 @@
   .eqname{width:150px; font-size:12.5px; color:var(--muted); flex-shrink:0;}
   .eqslider{flex:1; accent-color:var(--gold); height:22px;}
   .eqval{width:56px; text-align:right; font-size:12.5px; font-variant-numeric:tabular-nums; color:var(--text);}
+  .metagrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:8px;}
+  .metagrid input{background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:14px; font-family:inherit;}
+  .metagrid input::placeholder{color:var(--muted);}
 
   footer{text-align:center; color:var(--muted); font-size:12px; margin-top:26px; line-height:1.8;}
   footer .v{color:var(--gold-dim);}
@@ -107,7 +110,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v1.7</span>
+  <span class="verchip" id="verchip">v1.8</span>
 </header>
 
 <!-- IMPORT -->
@@ -244,9 +247,22 @@
     <option value="-1.5">−1,5 dBTP</option>
     <option value="-2">−2,0 dBTP</option>
   </select>
+  <div class="subhead">Métadonnées (écrites dans le MP3)</div>
+  <div class="metagrid">
+    <input type="text" id="meta_artist" placeholder="Artiste">
+    <input type="text" id="meta_title" placeholder="Titre">
+    <input type="text" id="meta_album" placeholder="Album">
+    <input type="text" id="meta_isrc" placeholder="ISRC (facultatif)">
+  </div>
+  <div style="margin-top:8px">
+    <button class="btn ghost" id="coverbtn" type="button" style="margin-top:0">Choisir une pochette</button>
+    <span id="covername" style="font-size:12.5px; color:var(--muted); margin-left:8px">aucune image</span>
+    <input type="file" id="coverinput" accept="image/jpeg,image/png">
+  </div>
   <div style="margin-top:16px">
     <button class="btn" id="masterbtn" type="button">Masteriser</button>
     <button class="btn ghost" id="exportbtn" type="button" disabled>Exporter WAV 24 bits</button>
+    <button class="btn ghost" id="exportmp3btn" type="button" disabled>Exporter MP3 320</button>
   </div>
   <div id="masterresults">
     <div class="subhead">Résultat du master</div>
@@ -263,10 +279,11 @@
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v1.7</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v1.8</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
+<script src="lame.min.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -275,7 +292,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v1.7";
+const APP_VERSION = "v1.8";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -315,9 +332,11 @@ async function loadFile(file){
     masterBuffer = null; masterMetrics = null; abState = "orig";
     $("abrow").style.display = "none";
     $("exportbtn").disabled = true;
+    $("exportmp3btn").disabled = true;
     $("masterresults").style.display = "none";
     setProgress(0, "Décodage du fichier…"); $("progresswrap").style.display = "block";
     origFileName = file.name.replace(/\.[^.]+$/, "");
+    if (!$("meta_title").value) $("meta_title").value = origFileName.replace(/_/g, " ").trim();
     const data = await file.arrayBuffer();
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     let decoded;
@@ -1358,6 +1377,7 @@ async function masterize(){
     // Activer A/B + export
     $("abrow").style.display = "flex";
     $("exportbtn").disabled = false;
+    $("exportmp3btn").disabled = false;
     switchAB("master");
   }catch(e){
     $("progresswrap").style.display = "none";
@@ -1414,6 +1434,130 @@ function exportWav24(){
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+/* ============================================================
+   EXPORT MP3 320 + MÉTADONNÉES (ID3v2.3)
+   ============================================================ */
+let coverBytes = null, coverMime = "";
+$("coverbtn").addEventListener("click", () => $("coverinput").click());
+$("coverinput").addEventListener("change", async () => {
+  const f = $("coverinput").files[0];
+  if (!f) return;
+  if (f.size > 2_000_000){ alert("Image trop lourde (max 2 Mo). Réduisez-la, 1000×1000 px suffit largement."); return; }
+  coverBytes = new Uint8Array(await f.arrayBuffer());
+  coverMime = f.type === "image/png" ? "image/png" : "image/jpeg";
+  $("covername").textContent = f.name;
+});
+
+function id3TextFrame(id, text){
+  // ID3v2.3, texte en UTF-16 avec BOM (accents et caractères spéciaux corrects)
+  const u16 = new Uint8Array(2 + text.length*2);
+  u16[0] = 0xFF; u16[1] = 0xFE;
+  for (let i = 0; i < text.length; i++){
+    const c = text.charCodeAt(i);
+    u16[2+i*2] = c & 0xFF; u16[3+i*2] = c >> 8;
+  }
+  const payload = new Uint8Array(1 + u16.length);
+  payload[0] = 0x01; payload.set(u16, 1);
+  return id3Frame(id, payload);
+}
+function id3Frame(id, payload){
+  const f = new Uint8Array(10 + payload.length);
+  for (let i = 0; i < 4; i++) f[i] = id.charCodeAt(i);
+  const s = payload.length;
+  f[4] = (s >> 24) & 0xFF; f[5] = (s >> 16) & 0xFF; f[6] = (s >> 8) & 0xFF; f[7] = s & 0xFF;
+  f.set(payload, 10);
+  return f;
+}
+function buildId3(meta){
+  const frames = [];
+  if (meta.title)  frames.push(id3TextFrame("TIT2", meta.title));
+  if (meta.artist) frames.push(id3TextFrame("TPE1", meta.artist));
+  if (meta.album)  frames.push(id3TextFrame("TALB", meta.album));
+  if (meta.isrc)   frames.push(id3TextFrame("TSRC", meta.isrc));
+  if (meta.cover){
+    const mime = meta.coverMime;
+    const head = new Uint8Array(1 + mime.length + 1 + 1 + 1);
+    head[0] = 0x00;                                   // encodage latin1 pour la description
+    for (let i = 0; i < mime.length; i++) head[1+i] = mime.charCodeAt(i);
+    head[1 + mime.length] = 0x00;                     // fin du MIME
+    head[2 + mime.length] = 0x03;                     // type : pochette avant
+    head[3 + mime.length] = 0x00;                     // description vide
+    const payload = new Uint8Array(head.length + meta.cover.length);
+    payload.set(head, 0); payload.set(meta.cover, head.length);
+    frames.push(id3Frame("APIC", payload));
+  }
+  if (!frames.length) return new Uint8Array(0);
+  let total = 0;
+  for (const f of frames) total += f.length;
+  const tag = new Uint8Array(10 + total);
+  tag[0] = 0x49; tag[1] = 0x44; tag[2] = 0x33;        // "ID3"
+  tag[3] = 3; tag[4] = 0; tag[5] = 0;                 // v2.3
+  tag[6] = (total >> 21) & 0x7F; tag[7] = (total >> 14) & 0x7F;   // taille synchsafe
+  tag[8] = (total >> 7) & 0x7F;  tag[9] = total & 0x7F;
+  let off = 10;
+  for (const f of frames){ tag.set(f, off); off += f.length; }
+  return tag;
+}
+
+$("exportmp3btn").addEventListener("click", exportMp3);
+async function exportMp3(){
+  if (!masterBuffer || busy) return;
+  if (typeof lamejs === "undefined"){ alert("Encodeur MP3 non chargé : vérifiez que lame.min.js est bien téléversé à côté de index.html."); return; }
+  const sr = masterBuffer.sampleRate;
+  if (sr > 48000){ alert("L'export MP3 est limité à 48 kHz. Ce fichier est en " + (sr/1000) + " kHz : exportez en WAV, ou nous ajouterons le rééchantillonnage dans une prochaine version."); return; }
+  busy = true;
+  $("exportmp3btn").disabled = true;
+  try{
+    $("progresswrap").style.display = "block";
+    setProgress(0.02, "Encodage MP3 320 kbps…");
+    const nCh = Math.min(2, masterBuffer.numberOfChannels);
+    const n = masterBuffer.length;
+    const Lf = masterBuffer.getChannelData(0);
+    const Rf = nCh > 1 ? masterBuffer.getChannelData(1) : Lf;
+    const enc = new lamejs.Mp3Encoder(2, sr, 320);
+    const parts = [];
+    const block = 1152 * 20;
+    const Li = new Int16Array(block), Ri = new Int16Array(block);
+    for (let s = 0; s < n; s += block){
+      const e = Math.min(n, s + block), len = e - s;
+      for (let i = 0; i < len; i++){
+        let a = Lf[s+i]; a = a > 1 ? 1 : a < -1 ? -1 : a;
+        let b = Rf[s+i]; b = b > 1 ? 1 : b < -1 ? -1 : b;
+        Li[i] = Math.round(a * 32767);
+        Ri[i] = Math.round(b * 32767);
+      }
+      const out = enc.encodeBuffer(Li.subarray(0, len), Ri.subarray(0, len));
+      if (out.length) parts.push(new Uint8Array(out));
+      setProgress(0.02 + 0.9 * (e/n), null);
+      await tick();
+    }
+    const fin = enc.flush();
+    if (fin.length) parts.push(new Uint8Array(fin));
+    setProgress(0.95, "Écriture des métadonnées…");
+    const tag = buildId3({
+      title: $("meta_title").value.trim(),
+      artist: $("meta_artist").value.trim(),
+      album: $("meta_album").value.trim(),
+      isrc: $("meta_isrc").value.trim().toUpperCase(),
+      cover: coverBytes, coverMime
+    });
+    const blob = new Blob([tag, ...parts], { type: "audio/mpeg" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = origFileName + "_master_" + targetLufs + "LUFS.mp3";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    setProgress(1, "MP3 exporté ✓");
+    setTimeout(()=>{ $("progresswrap").style.display = "none"; }, 1200);
+  }catch(e){
+    $("progresswrap").style.display = "none";
+    alert("Erreur pendant l'export MP3 : " + e.message);
+  }
+  $("exportmp3btn").disabled = false;
+  busy = false;
 }
 
 /* ---------- Redimensionnement ---------- */

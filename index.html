@@ -110,7 +110,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v2.0</span>
+  <span class="verchip" id="verchip">v2.0.1</span>
 </header>
 
 <!-- IMPORT -->
@@ -284,7 +284,7 @@
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v2.0</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v2.0.1</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
@@ -297,7 +297,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v2.0";
+const APP_VERSION = "v2.0.1";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -1673,10 +1673,27 @@ $("coverbtn").addEventListener("click", () => $("coverinput").click());
 $("coverinput").addEventListener("change", async () => {
   const f = $("coverinput").files[0];
   if (!f) return;
-  if (f.size > 2_000_000){ alert("Image trop lourde (max 2 Mo). Réduisez-la, 1000×1000 px suffit largement."); return; }
-  coverBytes = new Uint8Array(await f.arrayBuffer());
-  coverMime = f.type === "image/png" ? "image/png" : "image/jpeg";
-  $("covername").textContent = f.name;
+  try{
+    // Réduction automatique : max 1000 px, JPEG 85 % — la pochette tient toujours dans le MP3
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error("image illisible")); img.src = url; });
+    let w = img.naturalWidth, h = img.naturalHeight;
+    const mx = Math.max(w, h);
+    if (mx > 1000){ const s = 1000 / mx; w = Math.round(w*s); h = Math.round(h*s); }
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    cv.getContext("2d").drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.85));
+    coverBytes = new Uint8Array(await blob.arrayBuffer());
+    coverMime = "image/jpeg";
+    $("covername").textContent = f.name + " · optimisée (" + Math.round(coverBytes.length/1024) + " Ko, " + w + "×" + h + ")";
+  }catch(e){
+    coverBytes = null; coverMime = "";
+    $("covername").textContent = "aucune image";
+    alert("Impossible de lire cette image. Utilisez un JPEG ou un PNG.");
+  }
 });
 
 function id3TextFrame(id, text){

@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0B0E11">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MasterPro">
 <title>MasterPro AI — Studio Rudis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,7 +103,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v1.1</span>
+  <span class="verchip" id="verchip">v1.2.1</span>
 </header>
 
 <!-- IMPORT -->
@@ -200,11 +206,12 @@
       <div class="cell"><div class="k">Gain appliqué</div><div class="v" id="mGain">—</div></div>
       <div class="cell"><div class="k">Limiteur (réduction max)</div><div class="v" id="mGr">—</div></div>
     </div>
+    <div id="masternote" style="margin-top:10px; font-size:13.5px; line-height:1.7; color:var(--muted);"></div>
   </div>
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v1.1</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v1.2.1</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
@@ -216,7 +223,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v1.1";
+const APP_VERSION = "v1.2.1";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -847,8 +854,9 @@ async function masterize(){
 
     let pregainDb = targetLufs - origMetrics.lufsI;
     let work = null, grMaxDb = 0, outLoud = null;
+    const tries = [];   // historique { g: pregain, l: lufs obtenu } pour la convergence
 
-    for (let pass = 0; pass < 2; pass++){
+    for (let pass = 0; pass < 4; pass++){
       // copie de travail en 32 bits float
       work = [];
       for (let c = 0; c < nCh; c++) work.push(new Float32Array(buffer.getChannelData(c)));
@@ -858,14 +866,29 @@ async function masterize(){
         for (let i = 0; i < d.length; i++) d[i] *= gLin;
       }
       await tick();
-      setProgress(0.08, pass === 0 ? "Limiteur True Peak…" : "Ajustement fin du niveau…");
+      setProgress(0.08, "Passe " + (pass+1) + " — limiteur True Peak…");
       const r = await limitTruePeak(work, sr, ceilingLin, p => setProgress(p, null), 0.08, 0.72);
       grMaxDb = r.grMaxDb;
-      setProgress(0.74, "Vérification du loudness…");
+      setProgress(0.74, "Passe " + (pass+1) + " — vérification du loudness…");
       outLoud = await loudnessOf(work, sr, p => setProgress(p, null), 0.74, 0.9);
+      tries.push({ g: pregainDb, l: outLoud.lufsI });
       const diff = targetLufs - outLoud.lufsI;
-      if (Math.abs(diff) <= 0.3 || pass === 1) break;
-      pregainDb += diff;   // deuxième passe avec gain corrigé
+      if (Math.abs(diff) <= 0.3 || pass === 3) break;
+      // Le limiteur absorbe une partie du gain : on estime la pente réelle
+      // (combien de LU gagnés par dB ajouté) et on corrige en conséquence.
+      let slope = 0.7;
+      if (tries.length >= 2){
+        const a = tries[tries.length-2], b = tries[tries.length-1];
+        if (Math.abs(b.g - a.g) > 0.05){
+          slope = (b.l - a.l) / (b.g - a.g);
+          if (!(slope > 0.15)) slope = 0.15;   // garde-fou (aussi contre NaN)
+          if (slope > 1) slope = 1;
+        }
+      }
+      let stepDb = diff / slope;
+      if (stepDb > 6) stepDb = 6;              // pas de bond excessif
+      if (stepDb < -6) stepDb = -6;
+      pregainDb += stepDb;
     }
 
     // Vérification True Peak finale + micro-trim de sécurité si nécessaire
@@ -894,6 +917,13 @@ async function masterize(){
     setVal("mTp", lin2db(tpOut).toFixed(2) + " dBTP", lin2db(tpOut) <= ceilingDb + 0.05 ? "good" : "warn");
     setVal("mGain", (pregainDb >= 0 ? "+" : "") + pregainDb.toFixed(1) + " dB", "");
     setVal("mGr", grMaxDb.toFixed(1) + " dB", grMaxDb < -6 ? "warn" : "good");
+
+    // Note pédagogique selon le résultat
+    const notes = [];
+    const missLu = targetLufs - outLoud.lufsI;
+    if (Math.abs(missLu) > 0.5) notes.push("La cible n'a pas été atteinte exactement (" + (missLu > 0 ? "−" : "+") + Math.abs(missLu).toFixed(1) + " LU) : sur ce titre, le limiteur seul atteint sa limite musicale. L'EQ et le compresseur (prochaine version) partageront le travail pour aller plus loin proprement.");
+    if (grMaxDb < -8) notes.push("Réduction de gain très forte (" + grMaxDb.toFixed(1) + " dB) sur les crêtes : écoutez attentivement les transitoires (kick, caisse claire). Si ça pompe, essayez une cible moins forte.");
+    $("masternote").innerHTML = notes.join("<br>");
 
     // Activer A/B + export
     $("abrow").style.display = "flex";

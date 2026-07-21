@@ -110,7 +110,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v2.0.1</span>
+  <span class="verchip" id="verchip">v2.1</span>
 </header>
 
 <!-- IMPORT -->
@@ -262,9 +262,21 @@
     <span id="covername" style="font-size:12.5px; color:var(--muted); margin-left:8px">aucune image</span>
     <input type="file" id="coverinput" accept="image/jpeg,image/png">
   </div>
+  <div class="subhead">Options d'export WAV</div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <select id="wavdepth">
+      <option value="16">16 bits + dither (CD)</option>
+      <option value="24" selected>24 bits (studio)</option>
+      <option value="32f">32 bits float (montage vidéo)</option>
+    </select>
+    <select id="wavsr">
+      <option value="orig" selected>Fréquence d'origine</option>
+      <option value="48000">48 kHz (vidéo / TV / YouTube)</option>
+    </select>
+  </div>
   <div style="margin-top:16px">
     <button class="btn" id="masterbtn" type="button">Masteriser</button>
-    <button class="btn ghost" id="exportbtn" type="button" disabled>Exporter WAV 24 bits</button>
+    <button class="btn ghost" id="exportbtn" type="button" disabled>Exporter WAV</button>
     <button class="btn ghost" id="exportmp3btn" type="button" disabled>Exporter MP3 320</button>
   </div>
   <div id="masterresults">
@@ -284,7 +296,7 @@
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v2.0.1</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v2.1</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
@@ -297,7 +309,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v2.0.1";
+const APP_VERSION = "v2.1";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -1619,14 +1631,25 @@ async function masterize(){
 /* ============================================================
    EXPORT WAV 24 BITS
    ============================================================ */
-$("exportbtn").addEventListener("click", exportWav24);
+$("exportbtn").addEventListener("click", exportWav);
 
-function exportWav24(){
-  if (!masterBuffer) return;
-  const nCh = masterBuffer.numberOfChannels;
-  const sr = masterBuffer.sampleRate;
-  const n = masterBuffer.length;
-  const bytesPerSample = 3;
+/* Rééchantillonnage de haute qualité via le moteur audio du navigateur */
+async function resampleBuffer(buf, targetSr){
+  if (buf.sampleRate === targetSr) return buf;
+  const len = Math.round(buf.length * targetSr / buf.sampleRate);
+  const ctx = new OfflineAudioContext(buf.numberOfChannels, len, targetSr);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.start(0);
+  return await ctx.startRendering();
+}
+
+/* Écrit un WAV : 16 bits (dither TPDF), 24 bits PCM ou 32 bits float (IEEE) */
+function encodeWavBytes(chans, sr, depth){
+  const nCh = chans.length, n = chans[0].length;
+  const isFloat = depth === "32f";
+  const bytesPerSample = isFloat ? 4 : (depth === "24" ? 3 : 2);
   const blockAlign = nCh * bytesPerSample;
   const dataSize = n * blockAlign;
   const buf = new ArrayBuffer(44 + dataSize);
@@ -1634,35 +1657,82 @@ function exportWav24(){
   const wstr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off+i, s.charCodeAt(i)); };
   wstr(0, "RIFF"); v.setUint32(4, 36 + dataSize, true); wstr(8, "WAVE");
   wstr(12, "fmt "); v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true);            // PCM
+  v.setUint16(20, isFloat ? 3 : 1, true);          // 3 = IEEE float, 1 = PCM
   v.setUint16(22, nCh, true);
   v.setUint32(24, sr, true);
   v.setUint32(28, sr * blockAlign, true);
   v.setUint16(32, blockAlign, true);
-  v.setUint16(34, 24, true);           // 24 bits
+  v.setUint16(34, isFloat ? 32 : (depth === "24" ? 24 : 16), true);
   wstr(36, "data"); v.setUint32(40, dataSize, true);
-  const chans = [];
-  for (let c = 0; c < nCh; c++) chans.push(masterBuffer.getChannelData(c));
   let off = 44;
   for (let i = 0; i < n; i++){
     for (let c = 0; c < nCh; c++){
       let s = chans[c][i];
-      if (s > 1) s = 1; else if (s < -1) s = -1;
-      let q = Math.round(s * 8388607);
-      if (q > 8388607) q = 8388607; else if (q < -8388608) q = -8388608;
-      v.setUint8(off, q & 0xFF);
-      v.setUint8(off+1, (q >> 8) & 0xFF);
-      v.setUint8(off+2, (q >> 16) & 0xFF);
-      off += 3;
+      if (isFloat){
+        v.setFloat32(off, s, true); off += 4;
+      } else if (depth === "24"){
+        if (s > 1) s = 1; else if (s < -1) s = -1;
+        let q = Math.round(s * 8388607);
+        if (q > 8388607) q = 8388607; else if (q < -8388608) q = -8388608;
+        v.setUint8(off, q & 0xFF); v.setUint8(off+1, (q >> 8) & 0xFF); v.setUint8(off+2, (q >> 16) & 0xFF);
+        off += 3;
+      } else {
+        // 16 bits : dither TPDF ±1 LSB (indispensable pour ne pas figer de distorsion de quantification)
+        if (s > 1) s = 1; else if (s < -1) s = -1;
+        const dith = (Math.random() + Math.random() - 1) / 32768;
+        let q = Math.round((s + dith) * 32767);
+        if (q > 32767) q = 32767; else if (q < -32768) q = -32768;
+        v.setInt16(off, q, true); off += 2;
+      }
     }
   }
-  const blob = new Blob([buf], { type: "audio/wav" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = origFileName + "_master_" + targetLufs + "LUFS.wav";
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  return buf;
+}
+
+async function exportWav(){
+  if (!masterBuffer || busy) return;
+  busy = true;
+  $("exportbtn").disabled = true;
+  try{
+    $("progresswrap").style.display = "block";
+    const depth = $("wavdepth").value;
+    const wantSr = $("wavsr").value === "48000" ? 48000 : masterBuffer.sampleRate;
+    let out = masterBuffer;
+    if (wantSr !== masterBuffer.sampleRate){
+      setProgress(0.1, "Rééchantillonnage " + (wantSr/1000) + " kHz…");
+      out = await resampleBuffer(masterBuffer, wantSr);
+      // le rééchantillonnage peut déplacer légèrement les crêtes : on vérifie le plafond
+      setProgress(0.3, "Vérification du True Peak après rééchantillonnage…");
+      const chk = [out.getChannelData(0)];
+      if (out.numberOfChannels > 1) chk.push(out.getChannelData(1));
+      const ceilingLin = db2lin(parseFloat($("ceilingsel").value));
+      const tp = await truePeakOf(chk, p => setProgress(0.3 + p*0.4, null), 0, 1);
+      if (tp > ceilingLin){
+        const trim = ceilingLin / tp;
+        for (const d of chk) for (let i = 0; i < d.length; i++) d[i] *= trim;
+      }
+    }
+    setProgress(0.8, "Écriture du fichier WAV…");
+    const chans = [out.getChannelData(0)];
+    if (out.numberOfChannels > 1) chans.push(out.getChannelData(1));
+    await tick();
+    const bytes = encodeWavBytes(chans, out.sampleRate, depth);
+    const blob = new Blob([bytes], { type: "audio/wav" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    const tag = (depth === "32f" ? "32f" : depth) + "bits_" + Math.round(out.sampleRate/100)/10 + "kHz";
+    a.download = origFileName + "_master_" + targetLufs + "LUFS_" + tag + ".wav";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    setProgress(1, "WAV exporté ✓");
+    setTimeout(()=>{ $("progresswrap").style.display = "none"; }, 1200);
+  }catch(e){
+    $("progresswrap").style.display = "none";
+    alert("Erreur pendant l'export WAV : " + e.message);
+  }
+  $("exportbtn").disabled = false;
+  busy = false;
 }
 
 /* ============================================================

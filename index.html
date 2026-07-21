@@ -110,7 +110,7 @@
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v1.8</span>
+  <span class="verchip" id="verchip">v1.9</span>
 </header>
 
 <!-- IMPORT -->
@@ -186,6 +186,7 @@
   <h2>5 · Mastering</h2>
   <div class="subhead">Style musical</div>
   <div id="styledetect" style="font-size:13px; color:var(--muted); margin-bottom:8px;">Importez un titre : le style sera détecté automatiquement.</div>
+  <button class="chip" id="resetproj" type="button" style="display:none; margin-bottom:8px">↺ Revenir aux réglages par défaut du style</button>
   <div class="chips" id="stylechips">
     <button class="chip" data-s="afropop" type="button">Afropop</button>
     <button class="chip" data-s="dancehall" type="button">Dancehall</button>
@@ -279,7 +280,7 @@
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v1.8</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v1.9</span> — Studio Rudis · Douala<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 
@@ -292,7 +293,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v1.8";
+const APP_VERSION = "v1.9";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -376,7 +377,16 @@ async function loadFile(file){
       crest: lin2db(origMetrics.peak) - lin2db(origMetrics.rms)
     });
     applyStyle(styleKey, true);
+    origMetrics.styleKey = styleKey;
     $("styledetect").innerHTML += " <span style='color:var(--muted)'>(~" + bpm + " BPM)</span>";
+    $("resetproj").style.display = "none";
+    const proj = loadProject(origFileName);
+    if (proj){
+      applySettings(proj);
+      const d = new Date(proj.date);
+      $("styledetect").innerHTML = "Projet retrouvé : réglages du " + d.toLocaleDateString("fr-FR") + " restaurés (style détecté : <b style='color:var(--gold)'>" + STYLES[styleKey].name + "</b>, ~" + bpm + " BPM).";
+      $("resetproj").style.display = "inline-block";
+    }
     displayOrigMetrics(origMetrics);
     setProgress(1, "Analyse terminée ✓");
     setTimeout(()=>{ $("progresswrap").style.display = "none"; }, 1200);
@@ -1378,6 +1388,7 @@ async function masterize(){
     $("abrow").style.display = "flex";
     $("exportbtn").disabled = false;
     $("exportmp3btn").disabled = false;
+    saveProject();
     switchAB("master");
   }catch(e){
     $("progresswrap").style.display = "none";
@@ -1559,6 +1570,56 @@ async function exportMp3(){
   $("exportmp3btn").disabled = false;
   busy = false;
 }
+
+/* ============================================================
+   PROJETS — sauvegarde automatique des réglages par titre
+   (stockés dans ce navigateur, sur cet appareil)
+   ============================================================ */
+function currentSettings(){
+  return {
+    v: 1,
+    style: currentStyle,
+    target: targetLufs,
+    ceiling: $("ceilingsel").value,
+    peaks: peakMode,
+    comp: compMode,
+    bass: bassBoostDb,
+    eq: eqGains.slice(),
+    autorec: $("autorec").checked,
+    meta: {
+      artist: $("meta_artist").value, title: $("meta_title").value,
+      album: $("meta_album").value, isrc: $("meta_isrc").value
+    },
+    date: new Date().toISOString()
+  };
+}
+function saveProject(){
+  try{ localStorage.setItem("mpai_proj_" + origFileName, JSON.stringify(currentSettings())); }catch(e){}
+}
+function loadProject(name){
+  try{ const s = localStorage.getItem("mpai_proj_" + name); return s ? JSON.parse(s) : null; }catch(e){ return null; }
+}
+function applySettings(p){
+  if (p.style && STYLES[p.style]){ currentStyle = p.style; setChipGroup("stylechips", "s", p.style); }
+  if (typeof p.target === "number"){ targetLufs = p.target; setChipGroup("targetchips", "t", p.target); }
+  if (p.ceiling) $("ceilingsel").value = p.ceiling;
+  if (p.peaks){ peakMode = p.peaks; setChipGroup("peakchips", "p", p.peaks); }
+  if (p.comp){ compMode = p.comp; setChipGroup("compchips", "c", p.comp); }
+  if (typeof p.bass === "number"){ bassBoostDb = p.bass; setChipGroup("basschips", "b", p.bass); }
+  if (Array.isArray(p.eq) && p.eq.length === 6) setEqUI(p.eq);
+  if (typeof p.autorec === "boolean") $("autorec").checked = p.autorec;
+  if (p.meta){
+    if (p.meta.artist) $("meta_artist").value = p.meta.artist;
+    if (p.meta.title)  $("meta_title").value = p.meta.title;
+    if (p.meta.album)  $("meta_album").value = p.meta.album;
+    if (p.meta.isrc)   $("meta_isrc").value = p.meta.isrc;
+  }
+}
+$("resetproj").addEventListener("click", () => {
+  try{ localStorage.removeItem("mpai_proj_" + origFileName); }catch(e){}
+  $("resetproj").style.display = "none";
+  if (origMetrics && origMetrics.styleKey) applyStyle(origMetrics.styleKey, true);
+});
 
 /* ---------- Redimensionnement ---------- */
 let resizeTimer = null;

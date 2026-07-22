@@ -9,11 +9,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MasterPro">
-<title>MasterPro AI — Studio Rudis</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="apple-mobile-web-app-title" content="MASTERING AUDIO IA">
+<title>MASTERING AUDIO IA</title>
 <style>
   :root{
     --bg:#0B0E11; --panel:#14181D; --panel2:#10141A; --border:#232A31;
@@ -22,12 +19,12 @@
     --radius:14px;
   }
   *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
-  html,body{background:var(--bg); color:var(--text); font-family:'Inter',system-ui,sans-serif; min-height:100%;}
+  html,body{background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; min-height:100%;}
   body{padding:18px 14px 60px; max-width:1080px; margin:0 auto;}
 
   header{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:18px; flex-wrap:wrap;}
   .brand{display:flex; align-items:baseline; gap:10px;}
-  .brand h1{font-family:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif; font-weight:800; font-size:26px; letter-spacing:.2px; color:var(--gold);}
+  .brand h1{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-weight:800; font-size:26px; letter-spacing:.2px; color:var(--gold);}
   .brand small{color:var(--muted); font-size:12px; letter-spacing:.14em; text-transform:uppercase;}
   .verchip{font-size:11px; color:var(--muted); border:1px solid var(--border); border-radius:999px; padding:4px 10px;}
 
@@ -37,7 +34,7 @@
   #dropzone{border:1.5px dashed var(--gold-dim); border-radius:var(--radius); padding:34px 16px; text-align:center; cursor:pointer; transition:border-color .2s, background .2s;}
   #dropzone.drag{border-color:var(--gold); background:rgba(212,168,83,.06);}
   #dropzone p{color:var(--muted); font-size:14px; margin-top:6px;}
-  #dropzone .big{font-family:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif; font-weight:700; font-size:19px; color:var(--text); margin:0;}
+  #dropzone .big{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-weight:700; font-size:19px; color:var(--text); margin:0;}
   .btn{display:inline-block; background:var(--gold); color:#151004; border:none; border-radius:10px; padding:12px 22px; font-weight:600; font-size:15px; cursor:pointer; margin-top:14px;}
   .btn:active{transform:scale(.98);}
   .btn[disabled]{opacity:.35; pointer-events:none;}
@@ -70,7 +67,7 @@
   #speccanvas{width:100%; height:150px; display:block; border-radius:8px; background:var(--panel2);}
 
   .lufs-hero{display:flex; align-items:baseline; gap:12px; margin-bottom:16px; flex-wrap:wrap;}
-  .lufs-hero .val{font-family:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif; font-size:52px; font-weight:800; color:var(--gold); line-height:1;}
+  .lufs-hero .val{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-size:52px; font-weight:800; color:var(--gold); line-height:1;}
   .lufs-hero .unit{font-size:15px; color:var(--muted);}
   .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px;}
   .cell{background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:12px;}
@@ -110,14 +107,14 @@
     border-radius:18px;
   }
   .hero-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;}
-  .hero-brand{display:flex; align-items:center; gap:12px; font-family:'Inter'; line-height:1.1;}
+  .hero-brand{display:flex; align-items:center; gap:12px; font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; line-height:1.1;}
   .hero-brand b{font-size:16px; letter-spacing:.02em;} .hero-brand small{color:var(--hmute); font-size:11px; letter-spacing:.14em; text-transform:uppercase;}
   .hero-logo{width:40px; height:40px; border-radius:50%; background:conic-gradient(from 200deg, var(--cyan), var(--violet), var(--cyan)); display:inline-block; box-shadow:0 0 20px rgba(80,120,255,.5);}
 
   .hero-main{display:flex; gap:20px; align-items:center; flex-wrap:wrap; margin-bottom:26px;}
   .hero-left{flex:1; min-width:260px;}
-  .hero-title{font-family:'Inter'; font-weight:700; font-size:26px; letter-spacing:.04em; color:#fff; margin-bottom:2px;}
-  .hero-catch{font-family:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif; font-weight:800; font-size:38px; line-height:1.05; margin-bottom:14px;
+  .hero-title{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-weight:700; font-size:26px; letter-spacing:.04em; color:#fff; margin-bottom:2px;}
+  .hero-catch{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-weight:800; font-size:38px; line-height:1.05; margin-bottom:14px;
     background:linear-gradient(100deg, var(--cyan), var(--violet)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;}
   .hero-sub{color:var(--hmute); font-size:15px; line-height:1.6; max-width:440px; margin-bottom:16px;}
   .hero-badge{display:inline-block; font-size:11px; letter-spacing:.12em; color:var(--cyan); border:1px solid rgba(56,225,255,.35); border-radius:999px; padding:7px 14px; background:rgba(56,225,255,.06);}
@@ -155,6 +152,20 @@
   .hero-cta:hover{transform:translateY(-1px); box-shadow:0 0 55px rgba(120,90,255,.7);}
   .hero-cta:active{transform:scale(.99);}
   .hero-foot{text-align:center; color:var(--hmute); font-size:12px; margin-top:16px;}
+
+  /* Section Référence IA */
+  .reference-ai{background:rgba(20,30,66,.5); border:1px solid rgba(90,120,220,.28); border-radius:18px; padding:20px; margin-bottom:16px;}
+  .reference-heading{text-align:center; margin-bottom:16px;}
+  .reference-heading h3{color:#fff; font-size:20px; margin:5px 0 8px;}
+  .reference-heading p{color:var(--hmute); font-size:13px; line-height:1.5; max-width:440px; margin:0 auto;}
+  .reference-kicker{color:var(--cyan); font-size:11px; letter-spacing:.16em;}
+  .reference-search{display:flex; align-items:center; gap:10px; max-width:620px; margin:0 auto 16px; padding:12px 16px; border-radius:999px; background:rgba(6,12,31,.78); border:1px solid rgba(90,120,220,.35); color:var(--hmute);}
+  .reference-search input{width:100%; border:0; outline:0; background:transparent; color:#fff; font:inherit;}
+  .reference-list{display:flex; justify-content:center; flex-wrap:wrap; gap:10px;}
+  .reference-chip{min-width:96px; padding:12px 16px; border-radius:999px; border:1px solid rgba(56,225,255,.28); background:rgba(15,29,65,.72); color:#fff; cursor:pointer; transition:.2s; font-size:14px;}
+  .reference-chip:hover, .reference-chip.on{border-color:var(--cyan); box-shadow:0 0 18px rgba(56,225,255,.24), inset 0 0 12px rgba(162,75,255,.12); transform:translateY(-1px);}
+  .reference-selected{text-align:center; color:var(--hmute); font-size:12px; margin-top:14px;}
+  .reference-note{text-align:center; color:var(--hmute); font-size:11.5px; margin-top:8px; opacity:.75; line-height:1.5;}
 </style>
 </head>
 <body>
@@ -164,18 +175,18 @@
   <div class="hero-top">
     <div class="hero-brand">
       <span class="hero-logo"></span>
-      <div><b>MasterPro&nbsp;AI</b><br><small>Studio Rudis</small></div>
+      <div><b>MASTERING&nbsp;AUDIO&nbsp;IA</b><br><small>PAR STUDIO RUDIS</small></div>
     </div>
   </div>
 
   <div class="hero-main">
     <div class="hero-left">
-      <h1 class="hero-title">MASTERPRO&nbsp;AI</h1>
+      <h1 class="hero-title">MASTERING&nbsp;AUDIO&nbsp;IA</h1>
       <h2 class="hero-catch">Le son d'un hit.<br>En un clic.</h2>
-      <p class="hero-sub">Une analyse audio avancée qui détecte votre style et adapte le mastering — du Makossa à l'Afrobeats. 100&nbsp;% local, rien ne quitte votre appareil.</p>
+      <p class="hero-sub">Obtenez un mastering professionnel grâce à une technologie de pointe, inspirée des plus grandes productions mondiales.</p>
       <span class="hero-badge">◆ MOTEUR INTELLIGENT · 100 % PRIVÉ</span>
     </div>
-    <div class="hero-globe"><img class="globe-img" src="globe.jpg" alt="" width="640" height="640"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div></div>
+    <div class="hero-globe"><img class="globe-img" src="globe.png" alt="Globe sonore néon symbolisant l'analyse audio" width="640" height="640"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div></div>
   </div>
 
   <div class="hero-cards">
@@ -188,7 +199,7 @@
       <div class="hicon big">⤒</div>
       <b>Déposez votre morceau ici</b>
       <span>ou touchez pour importer</span>
-      <div class="hformats">WAV · MP3 · FLAC · AAC · M4A · OGG</div>
+      <div class="hformats">WAV · MP3 · FLAC · AAC · M4A · OGG<br><span style="opacity:.65">selon votre navigateur</span></div>
     </div>
     <div class="hcard">
       <div class="hicon">◗◖</div>
@@ -196,6 +207,31 @@
       <span>Prêt pour le streaming, YouTube, la TV, le CD et le club.</span>
     </div>
   </div>
+
+  <section class="reference-ai">
+    <div class="reference-heading">
+      <span class="reference-kicker">RÉFÉRENCE IA</span>
+      <h3>Quel son recherchez-vous ?</h3>
+      <p>Choisissez une référence pour guider l'équilibre tonal, la dynamique, les graves et la largeur stéréo.</p>
+    </div>
+    <div class="reference-search">
+      <span aria-hidden="true">⌕</span>
+      <input id="referenceSearch" type="search" placeholder="Rechercher un artiste ou un morceau…" autocomplete="off">
+    </div>
+    <div class="reference-list" id="referenceList">
+      <button type="button" class="reference-chip" data-reference="Burna Boy">Burna Boy</button>
+      <button type="button" class="reference-chip" data-reference="Davido">Davido</button>
+      <button type="button" class="reference-chip" data-reference="Wizkid">Wizkid</button>
+      <button type="button" class="reference-chip" data-reference="Fally Ipupa">Fally Ipupa</button>
+      <button type="button" class="reference-chip" data-reference="Aya Nakamura">Aya Nakamura</button>
+      <button type="button" class="reference-chip" data-reference="Rema">Rema</button>
+      <button type="button" class="reference-chip" data-reference="Tayc">Tayc</button>
+      <button type="button" class="reference-chip" data-reference="Chris Brown">Chris Brown</button>
+      <button type="button" class="reference-chip" data-reference="The Weeknd">The Weeknd</button>
+    </div>
+    <p class="reference-selected" id="referenceSelected">Aucune référence sélectionnée</p>
+    <p class="reference-note">Bientôt : importez un morceau que vous possédez pour une comparaison réelle. Pour l'instant, une référence tonale par import est déjà disponible dans l'outil.</p>
+  </section>
 
   <div class="hero-strip">
     <div class="hstrip-title">VOTRE SON, PARFAITEMENT MAÎTRISÉ</div>
@@ -218,10 +254,10 @@
 
 <header>
   <div class="brand">
-    <h1>MasterPro&nbsp;AI</h1>
-    <small>Studio Rudis</small>
+    <h1>MASTERING AUDIO IA</h1>
+    <small>par Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v2.4</span>
+  <span class="verchip" id="verchip">v2.5</span>
 </header>
 
 <!-- IMPORT -->
@@ -229,7 +265,7 @@
   <h2>1 · Importer votre mix</h2>
   <div id="dropzone">
     <p class="big">Glissez votre chanson ici</p>
-    <p>WAV · MP3 · FLAC · AAC · M4A · OGG — 44,1 à 192 kHz, 16/24/32 bits</p>
+    <p>WAV · MP3 · FLAC · AAC · M4A · OGG — 44,1 à 192 kHz, 16/24/32 bits<br><span style="font-size:12px; opacity:.7">La prise en charge exacte des formats dépend de votre navigateur.</span></p>
     <button class="btn" id="pickbtn" type="button">Choisir un fichier</button>
   </div>
   <input type="file" id="fileinput" accept="audio/*,.wav,.mp3,.aif,.aiff,.flac,.aac,.m4a,.ogg">
@@ -413,7 +449,7 @@
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v2.4</span> — Studio Rudis<br>
+  MASTERING AUDIO IA <span class="v" id="verfoot">v2.5</span> — par Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 </div><!-- /#app -->
@@ -422,12 +458,12 @@
 <script>
 "use strict";
 /* ============================================================
-   MasterPro AI v1.1 — Studio Rudis
+   MASTERING AUDIO IA — par Studio Rudis
    Analyse BS.1770 · Cibles LUFS · Limiteur True Peak · Export WAV
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v2.4";
+const APP_VERSION = "v2.5";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -443,6 +479,29 @@ function enterApp(openPicker){
   const drop = document.getElementById("heroDrop");
   if (start) start.addEventListener("click", () => enterApp(true));
   if (drop) drop.addEventListener("click", () => enterApp(true));
+
+  // Référence IA (accueil) : sélection visuelle uniquement pour l'instant.
+  // Point 4 : NON relié au moteur DSP — on ne prétend pas adapter le master à l'artiste.
+  const list = document.getElementById("referenceList");
+  const search = document.getElementById("referenceSearch");
+  const selected = document.getElementById("referenceSelected");
+  if (list){
+    list.addEventListener("click", e => {
+      const btn = e.target.closest(".reference-chip");
+      if (!btn) return;
+      list.querySelectorAll(".reference-chip").forEach(c => c.classList.remove("on"));
+      btn.classList.add("on");
+      selected.textContent = "Référence choisie : " + btn.dataset.reference + " — comparaison réelle bientôt disponible.";
+    });
+  }
+  if (search){
+    search.addEventListener("input", e => {
+      const q = e.target.value.trim().toLowerCase();
+      list.querySelectorAll(".reference-chip").forEach(btn => {
+        btn.hidden = !btn.textContent.toLowerCase().includes(q);
+      });
+    });
+  }
 })();
 
 /* ---------- État global ---------- */
@@ -498,6 +557,13 @@ async function loadFile(file){
       return;
     }
     buffer = decoded;
+    if (buffer.numberOfChannels > 2){
+      $("progresswrap").style.display = "none";
+      buffer = null;
+      alert("Ce fichier a " + decoded.numberOfChannels + " canaux (multicanal / surround).\nMASTERING AUDIO IA traite uniquement les fichiers mono et stéréo.\nExportez votre mix en stéréo, puis réimportez-le.");
+      busy = false;
+      return;
+    }
     const ch = buffer.numberOfChannels, sr = buffer.sampleRate, dur = buffer.duration;
     $("fileinfo").style.display = "block";
     $("fileinfo").innerHTML =
@@ -2036,17 +2102,22 @@ $("exportmp3btn").addEventListener("click", exportMp3);
 async function exportMp3(){
   if (!masterBuffer || busy) return;
   if (typeof lamejs === "undefined"){ alert("Encodeur MP3 non chargé : vérifiez que lame.min.js est bien téléversé à côté de index.html."); return; }
-  const sr = masterBuffer.sampleRate;
-  if (sr > 48000){ alert("L'export MP3 est limité à 48 kHz. Ce fichier est en " + (sr/1000) + " kHz : exportez en WAV, ou nous ajouterons le rééchantillonnage dans une prochaine version."); return; }
   busy = true;
   $("exportmp3btn").disabled = true;
   try{
     $("progresswrap").style.display = "block";
-    setProgress(0.02, "Encodage MP3 320 kbps…");
-    const nCh = Math.min(2, masterBuffer.numberOfChannels);
-    const n = masterBuffer.length;
-    const Lf = masterBuffer.getChannelData(0);
-    const Rf = nCh > 1 ? masterBuffer.getChannelData(1) : Lf;
+    let mp3Buffer = masterBuffer;
+    // Point 8 : le MP3 ne dépasse pas 48 kHz — on rééchantillonne automatiquement si besoin
+    if (masterBuffer.sampleRate > 48000){
+      setProgress(0.05, "Rééchantillonnage à 48 kHz pour le MP3…");
+      mp3Buffer = await resampleBuffer(masterBuffer, 48000);
+    }
+    setProgress(0.08, "Encodage MP3 320 kbps…");
+    const sr = mp3Buffer.sampleRate;
+    const nCh = Math.min(2, mp3Buffer.numberOfChannels);
+    const n = mp3Buffer.length;
+    const Lf = mp3Buffer.getChannelData(0);
+    const Rf = nCh > 1 ? mp3Buffer.getChannelData(1) : Lf;
     const enc = new lamejs.Mp3Encoder(2, sr, 320);
     const parts = [];
     const block = 1152 * 20;

@@ -13,8 +13,9 @@
 <title>MASTERING AUDIO IA</title>
 <style>
   :root{
-    --bg:#0B0E11; --panel:#14181D; --panel2:#10141A; --border:#232A31;
-    --text:#E8E4DA; --muted:#8A929B; --gold:#D4A853; --gold-dim:#8f7434;
+    --bg:#070b1a; --panel:#111a35; --panel2:#0c1430; --border:#26356a;
+    --text:#dfe7ff; --muted:#8ea0c8; --gold:#38e1ff; --gold-dim:#5a78d8;
+    --accent:#a24bff; --goldreal:#D4A853;
     --green:#3FB68B; --warn:#E0B54A; --red:#E05252;
     --radius:14px;
   }
@@ -24,7 +25,11 @@
 
   header{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:18px; flex-wrap:wrap;}
   .brand{display:flex; align-items:baseline; gap:10px;}
-  .brand h1{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-weight:800; font-size:26px; letter-spacing:.2px; color:var(--gold);}
+  header{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:18px; flex-wrap:wrap;}
+  #backHome{background:transparent; border:1px solid var(--border); color:var(--gold); border-radius:10px; padding:8px 14px; font-size:14px; font-weight:600; cursor:pointer; align-self:center;}
+  #backHome:active{transform:scale(.97);}
+  .brand{display:flex; align-items:baseline; gap:10px;}
+  .brand h1{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-weight:800; font-size:26px; letter-spacing:.2px; color:var(--goldreal);}
   .brand small{color:var(--muted); font-size:12px; letter-spacing:.14em; text-transform:uppercase;}
   .verchip{font-size:11px; color:var(--muted); border:1px solid var(--border); border-radius:999px; padding:4px 10px;}
 
@@ -35,7 +40,7 @@
   #dropzone.drag{border-color:var(--gold); background:rgba(212,168,83,.06);}
   #dropzone p{color:var(--muted); font-size:14px; margin-top:6px;}
   #dropzone .big{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-weight:700; font-size:19px; color:var(--text); margin:0;}
-  .btn{display:inline-block; background:var(--gold); color:#151004; border:none; border-radius:10px; padding:12px 22px; font-weight:600; font-size:15px; cursor:pointer; margin-top:14px;}
+  .btn{display:inline-block; background:linear-gradient(100deg, #1f6bff, #7b3cff); color:#fff; border:none; border-radius:10px; padding:12px 22px; font-weight:700; font-size:15px; cursor:pointer; margin-top:14px; box-shadow:0 0 22px rgba(80,120,255,.35);}
   .btn:active{transform:scale(.98);}
   .btn[disabled]{opacity:.35; pointer-events:none;}
   .btn.ghost{background:transparent; color:var(--gold); border:1px solid var(--gold-dim);}
@@ -67,7 +72,7 @@
   #speccanvas{width:100%; height:150px; display:block; border-radius:8px; background:var(--panel2);}
 
   .lufs-hero{display:flex; align-items:baseline; gap:12px; margin-bottom:16px; flex-wrap:wrap;}
-  .lufs-hero .val{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-size:52px; font-weight:800; color:var(--gold); line-height:1;}
+  .lufs-hero .val{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-size:52px; font-weight:800; color:var(--goldreal); line-height:1;}
   .lufs-hero .unit{font-size:15px; color:var(--muted);}
   .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px;}
   .cell{background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:12px;}
@@ -253,11 +258,12 @@
 <div id="app" style="display:none">
 
 <header>
+  <button id="backHome" type="button" title="Retour à l'accueil">‹ Accueil</button>
   <div class="brand">
     <h1>MASTERING AUDIO IA</h1>
     <small>par Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v2.6</span>
+  <span class="verchip" id="verchip">v2.7</span>
 </header>
 
 <!-- IMPORT -->
@@ -450,7 +456,7 @@
 </section>
 
 <footer>
-  MASTERING AUDIO IA <span class="v" id="verfoot">v2.6</span> — par Studio Rudis<br>
+  MASTERING AUDIO IA <span class="v" id="verfoot">v2.7</span> — par Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 </div><!-- /#app -->
@@ -464,7 +470,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v2.6";
+const APP_VERSION = "v2.7";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -480,6 +486,14 @@ function enterApp(openPicker){
   const drop = document.getElementById("heroDrop");
   if (start) start.addEventListener("click", () => enterApp(true));
   if (drop) drop.addEventListener("click", () => enterApp(true));
+  const back = document.getElementById("backHome");
+  if (back) back.addEventListener("click", () => {
+    stopPlayback();
+    document.getElementById("app").style.display = "none";
+    const hero = document.getElementById("hero");
+    if (hero) hero.style.display = "";
+    window.scrollTo(0, 0);
+  });
 
   // Référence IA (accueil) : sélection visuelle uniquement pour l'instant.
   // Point 4 : NON relié au moteur DSP — on ne prétend pas adapter le master à l'artiste.

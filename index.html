@@ -257,7 +257,7 @@
     <h1>MASTERING AUDIO IA</h1>
     <small>par Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v2.5</span>
+  <span class="verchip" id="verchip">v2.6</span>
 </header>
 
 <!-- IMPORT -->
@@ -338,6 +338,7 @@
   <span id="refname" style="font-size:12.5px; color:var(--muted); margin-left:8px">aucune référence</span>
   <input type="file" id="refinput" accept="audio/*,.wav,.mp3,.aif,.aiff,.flac,.aac,.m4a,.ogg">
   <div id="refresult" style="display:none; margin-top:12px; font-size:13.5px; line-height:1.7; color:var(--muted);"></div>
+  <label class="checkline" id="refapplyline" style="display:none"><input type="checkbox" id="refapply"> Rapprocher automatiquement mon master du son de la référence</label>
   <div class="subhead">Style musical</div>
   <div id="styledetect" style="font-size:13px; color:var(--muted); margin-bottom:8px;">Importez un titre : le style sera détecté automatiquement.</div>
   <button class="chip" id="resetproj" type="button" style="display:none; margin-bottom:8px">↺ Revenir aux réglages par défaut du style</button>
@@ -449,7 +450,7 @@
 </section>
 
 <footer>
-  MASTERING AUDIO IA <span class="v" id="verfoot">v2.5</span> — par Studio Rudis<br>
+  MASTERING AUDIO IA <span class="v" id="verfoot">v2.6</span> — par Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 </div><!-- /#app -->
@@ -463,7 +464,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v2.5";
+const APP_VERSION = "v2.6";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -1303,6 +1304,7 @@ function lowShelfCoeffs(fs, f0, gainDb){
    Aucune donnée conservée ni envoyée.
    ============================================================ */
 $("refbtn").addEventListener("click", () => $("refinput").click());
+let refTonalTarget = null;   // profil tonal de la référence importée (pour la correction auto)
 $("refinput").addEventListener("change", async () => {
   const f = $("refinput").files[0];
   if (!f || !buffer){ if (!buffer) alert("Importez d'abord votre mix, puis la référence."); return; }
@@ -1317,6 +1319,8 @@ $("refinput").addEventListener("change", async () => {
     const refProfile = await tonalProfile(chansOf(ref), ref.sampleRate);
     const mixProfile = await tonalProfile(chansOf(buffer), buffer.sampleRate);
     $("refname").textContent = f.name;
+    refTonalTarget = refProfile;          // mémorisé pour la correction auto
+    $("refapplyline").style.display = "flex";
     showRefComparison(mixProfile, refProfile);
   }catch(e){
     $("refname").textContent = "erreur";
@@ -1745,6 +1749,10 @@ async function masterize(){
     let grLowDb = 0, boomGr = 0;
     const autoRec = $("autorec").checked;
     const mbOn = $("mbchk").checked;
+    // Correction tonale automatique : cible = référence importée (si demandé)
+    const autoEq = [0,0,0,0,0];           // [grave, basmid, medium, presence, air]
+    const refApply = refTonalTarget && $("refapply") && $("refapply").checked;
+    const eqStep = 0.5;                    // vitesse de convergence (l'EQ bouge par petits pas)
     const limiterShare = peakMode === "soft" ? Infinity : peakMode === "balanced" ? 6 : 3;
     const tries = [];   // historique { g: pregain, l: lufs obtenu } pour la convergence
 
@@ -1758,11 +1766,26 @@ async function masterize(){
         for (let i = 0; i < d.length; i++) d[i] *= gLin;
       }
       await tick();
-      // Égaliseur 6 bandes
+      // Égaliseur 6 bandes (curseurs manuels)
       const eqActive = eqGains.some(g => Math.abs(g) >= 0.05);
       if (eqActive){
         setProgress(0.04, "Passe " + (pass+1) + " — égaliseur…");
         await applyEq(work, sr);
+      }
+      // EQ correctif automatique (référence / correction tonale) — 5 bandes larges
+      const autoActive = autoEq.some(g => Math.abs(g) >= 0.05);
+      if (autoActive){
+        setProgress(0.045, "Passe " + (pass+1) + " — correction tonale…");
+        const AF = [[40,120,0.7],[120,500,0.7],[500,2000,0.8],[2000,6000,0.8],[6000,16000,0.7]];
+        for (let bi = 0; bi < 5; bi++){
+          if (Math.abs(autoEq[bi]) < 0.05) continue;
+          const [lo,hi,q] = AF[bi];
+          const f0 = Math.sqrt(lo*hi);
+          const co = bi === 0 ? lowShelfCoeffs(sr, 120, autoEq[bi])
+                   : bi === 4 ? highShelfCoeffs(sr, 6000, autoEq[bi])
+                   : peakingCoeffs(sr, f0, autoEq[bi], q);
+          for (let c = 0; c < nCh; c++){ applyBiquad(work[c], co); await tick(); }
+        }
       }
       // Renfort du grave (cloche 85 Hz, pile le corps du kick) + compensation apprise
       const bassTotal = bassBoostDb + compK;
@@ -1835,7 +1858,23 @@ async function masterize(){
         if (dA > 0.3 && compA < 2.5){ compA = Math.min(2.5, compA + dA); recPending = true; }
       }
 
-      if ((Math.abs(diff) <= 0.3 && !recPending) || pass === 3) break;
+      // Correction tonale automatique : rapprocher le master de la référence
+      let eqPending = false;
+      if (refApply && pass < 3){
+        setProgress(0.94, "Passe " + (pass+1) + " — correction tonale…");
+        const prof = await tonalProfile(work, sr);
+        const bands = ["grave","basmid","medium","presence","air"];
+        for (let bi = 0; bi < 5; bi++){
+          const d = refTonalTarget[bands[bi]] - prof[bands[bi]];  // écart vers la cible
+          if (Math.abs(d) > 0.5){
+            // le limiteur amplifie ~2x : on n'applique qu'une fraction, et on plafonne à ±6 dB
+            const nv = Math.max(-6, Math.min(6, autoEq[bi] + d * eqStep * 0.5));
+            if (Math.abs(nv - autoEq[bi]) > 0.05){ autoEq[bi] = nv; eqPending = true; }
+          }
+        }
+      }
+
+      if ((Math.abs(diff) <= 0.3 && !recPending && !eqPending) || pass === 3) break;
       if (Math.abs(diff) > 0.3){
         // Le limiteur absorbe une partie du gain : on estime la pente réelle
         // (combien de LU gagnés par dB ajouté) et on corrige en conséquence.

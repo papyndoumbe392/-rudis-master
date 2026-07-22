@@ -13,7 +13,7 @@
 <title>MasterPro AI — Studio Rudis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#0B0E11; --panel:#14181D; --panel2:#10141A; --border:#232A31;
@@ -27,7 +27,7 @@
 
   header{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:18px; flex-wrap:wrap;}
   .brand{display:flex; align-items:baseline; gap:10px;}
-  .brand h1{font-family:'Fraunces',serif; font-weight:700; font-size:26px; letter-spacing:.3px; color:var(--gold);}
+  .brand h1{font-family:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif; font-weight:800; font-size:26px; letter-spacing:.2px; color:var(--gold);}
   .brand small{color:var(--muted); font-size:12px; letter-spacing:.14em; text-transform:uppercase;}
   .verchip{font-size:11px; color:var(--muted); border:1px solid var(--border); border-radius:999px; padding:4px 10px;}
 
@@ -37,7 +37,7 @@
   #dropzone{border:1.5px dashed var(--gold-dim); border-radius:var(--radius); padding:34px 16px; text-align:center; cursor:pointer; transition:border-color .2s, background .2s;}
   #dropzone.drag{border-color:var(--gold); background:rgba(212,168,83,.06);}
   #dropzone p{color:var(--muted); font-size:14px; margin-top:6px;}
-  #dropzone .big{font-family:'Fraunces',serif; font-size:19px; color:var(--text); margin:0;}
+  #dropzone .big{font-family:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif; font-weight:700; font-size:19px; color:var(--text); margin:0;}
   .btn{display:inline-block; background:var(--gold); color:#151004; border:none; border-radius:10px; padding:12px 22px; font-weight:600; font-size:15px; cursor:pointer; margin-top:14px;}
   .btn:active{transform:scale(.98);}
   .btn[disabled]{opacity:.35; pointer-events:none;}
@@ -70,7 +70,7 @@
   #speccanvas{width:100%; height:150px; display:block; border-radius:8px; background:var(--panel2);}
 
   .lufs-hero{display:flex; align-items:baseline; gap:12px; margin-bottom:16px; flex-wrap:wrap;}
-  .lufs-hero .val{font-family:'Fraunces',serif; font-size:52px; font-weight:700; color:var(--gold); line-height:1;}
+  .lufs-hero .val{font-family:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif; font-size:52px; font-weight:800; color:var(--gold); line-height:1;}
   .lufs-hero .unit{font-size:15px; color:var(--muted);}
   .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px;}
   .cell{background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:12px;}
@@ -101,16 +101,127 @@
 
   footer{text-align:center; color:var(--muted); font-size:12px; margin-top:26px; line-height:1.8;}
   footer .v{color:var(--gold-dim);}
+
+  /* ============ ÉCRAN D'ACCUEIL (hero) bleu/violet ============ */
+  #hero{
+    --b1:#0a1030; --b2:#1a1246; --cyan:#38e1ff; --violet:#a24bff; --htext:#dfe7ff; --hmute:#8ea0c8;
+    max-width:1080px; margin:0 auto; padding:18px 14px 40px; color:var(--htext);
+    background:radial-gradient(120% 80% at 70% 10%, #16214f 0%, #0a0e22 55%, #070912 100%);
+    border-radius:18px;
+  }
+  .hero-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;}
+  .hero-brand{display:flex; align-items:center; gap:12px; font-family:'Inter'; line-height:1.1;}
+  .hero-brand b{font-size:16px; letter-spacing:.02em;} .hero-brand small{color:var(--hmute); font-size:11px; letter-spacing:.14em; text-transform:uppercase;}
+  .hero-logo{width:40px; height:40px; border-radius:50%; background:conic-gradient(from 200deg, var(--cyan), var(--violet), var(--cyan)); display:inline-block; box-shadow:0 0 20px rgba(80,120,255,.5);}
+
+  .hero-main{display:flex; gap:20px; align-items:center; flex-wrap:wrap; margin-bottom:26px;}
+  .hero-left{flex:1; min-width:260px;}
+  .hero-title{font-family:'Inter'; font-weight:700; font-size:26px; letter-spacing:.04em; color:#fff; margin-bottom:2px;}
+  .hero-catch{font-family:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif; font-weight:800; font-size:38px; line-height:1.05; margin-bottom:14px;
+    background:linear-gradient(100deg, var(--cyan), var(--violet)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;}
+  .hero-sub{color:var(--hmute); font-size:15px; line-height:1.6; max-width:440px; margin-bottom:16px;}
+  .hero-badge{display:inline-block; font-size:11px; letter-spacing:.12em; color:var(--cyan); border:1px solid rgba(56,225,255,.35); border-radius:999px; padding:7px 14px; background:rgba(56,225,255,.06);}
+
+  .hero-globe{flex:1; min-width:240px; height:300px; position:relative; display:flex; align-items:center; justify-content:center;}
+  .globe-img{width:270px; height:270px; object-fit:contain; border-radius:50%; filter:drop-shadow(0 0 40px rgba(90,120,255,.5)); animation:globepulse 5s ease-in-out infinite;}
+  @keyframes globepulse{0%,100%{filter:drop-shadow(0 0 34px rgba(90,120,255,.45));} 50%{filter:drop-shadow(0 0 52px rgba(120,90,255,.7));}}
+  .globe{display:none;}
+  .ring{position:absolute; border-radius:50%; border:1px solid rgba(120,170,255,.22);}
+  .ring.r1{width:230px; height:230px; border-top-color:var(--cyan); animation:spin 14s linear infinite;}
+  .ring.r2{width:270px; height:270px; border-left-color:var(--violet); animation:spin 20s linear infinite reverse;}
+  .ring.r3{width:310px; height:310px; border-bottom-color:rgba(56,225,255,.4); animation:spin 30s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .hero-cards{display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:12px; margin-bottom:16px;}
+  @media(max-width:720px){ .hero-cards{grid-template-columns:1fr;} .hero-catch{font-size:32px;} }
+  .hcard{background:rgba(30,42,90,.34); border:1px solid rgba(90,120,220,.28); border-radius:16px; padding:18px; text-align:center; backdrop-filter:blur(4px);}
+  .hcard b{display:block; margin:8px 0 6px; font-size:15px; color:#fff;}
+  .hcard span{color:var(--hmute); font-size:13px; line-height:1.5;}
+  .hicon{font-size:24px; color:var(--cyan);}
+  .hicon.big{font-size:30px;}
+  .hcard-main{cursor:pointer; border-color:rgba(56,225,255,.5); background:rgba(40,70,150,.28); transition:transform .15s, box-shadow .2s;}
+  .hcard-main:hover{transform:translateY(-2px); box-shadow:0 8px 30px rgba(56,120,255,.3);}
+  .hformats{margin-top:10px; font-size:11px; letter-spacing:.08em; color:var(--hmute);}
+
+  .hero-strip{background:rgba(20,30,66,.5); border:1px solid rgba(90,120,220,.24); border-radius:16px; padding:16px; margin-bottom:20px;}
+  .hstrip-title{text-align:center; font-size:12px; letter-spacing:.14em; color:var(--cyan); margin-bottom:14px;}
+  .hstrip-items{display:grid; grid-template-columns:repeat(6,1fr); gap:10px; text-align:center;}
+  @media(max-width:720px){ .hstrip-items{grid-template-columns:repeat(3,1fr); gap:14px;} }
+  .hstrip-items b{display:block; font-size:13px; color:#fff; margin-bottom:3px;}
+  .hstrip-items span{font-size:11px; color:var(--hmute);}
+
+  .hero-cta{display:block; width:100%; border:none; cursor:pointer; border-radius:999px; padding:20px; font-size:18px; font-weight:700; letter-spacing:.04em; color:#fff;
+    background:linear-gradient(100deg, #1f6bff, #7b3cff); box-shadow:0 0 40px rgba(80,120,255,.5); transition:transform .15s, box-shadow .2s;}
+  .hero-cta:hover{transform:translateY(-1px); box-shadow:0 0 55px rgba(120,90,255,.7);}
+  .hero-cta:active{transform:scale(.99);}
+  .hero-foot{text-align:center; color:var(--hmute); font-size:12px; margin-top:16px;}
 </style>
 </head>
 <body>
+
+<!-- ÉCRAN D'ACCUEIL (hero) -->
+<section id="hero">
+  <div class="hero-top">
+    <div class="hero-brand">
+      <span class="hero-logo"></span>
+      <div><b>MasterPro&nbsp;AI</b><br><small>Studio Rudis</small></div>
+    </div>
+  </div>
+
+  <div class="hero-main">
+    <div class="hero-left">
+      <h1 class="hero-title">MASTERPRO&nbsp;AI</h1>
+      <h2 class="hero-catch">Le son d'un hit.<br>En un clic.</h2>
+      <p class="hero-sub">Une analyse audio avancée qui détecte votre style et adapte le mastering — du Makossa à l'Afrobeats. 100&nbsp;% local, rien ne quitte votre appareil.</p>
+      <span class="hero-badge">◆ MOTEUR INTELLIGENT · 100 % PRIVÉ</span>
+    </div>
+    <div class="hero-globe"><img class="globe-img" src="globe.jpg" alt="" width="640" height="640"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div></div>
+  </div>
+
+  <div class="hero-cards">
+    <div class="hcard">
+      <div class="hicon">◈</div>
+      <b>Analyse intelligente</b>
+      <span>Détecte le style, le tempo et les défauts de votre mix, puis adapte le mastering.</span>
+    </div>
+    <div class="hcard hcard-main" id="heroDrop">
+      <div class="hicon big">⤒</div>
+      <b>Déposez votre morceau ici</b>
+      <span>ou touchez pour importer</span>
+      <div class="hformats">WAV · MP3 · FLAC · AAC · M4A · OGG</div>
+    </div>
+    <div class="hcard">
+      <div class="hicon">◗◖</div>
+      <b>Résultat pro</b>
+      <span>Prêt pour le streaming, YouTube, la TV, le CD et le club.</span>
+    </div>
+  </div>
+
+  <div class="hero-strip">
+    <div class="hstrip-title">VOTRE SON, PARFAITEMENT MAÎTRISÉ</div>
+    <div class="hstrip-items">
+      <div><b>Graves</b><span>puissants et maîtrisés</span></div>
+      <div><b>Dynamique</b><span>équilibrée</span></div>
+      <div><b>Largeur stéréo</b><span>optimisée</span></div>
+      <div><b>Équilibre tonal</b><span>précis</span></div>
+      <div><b>Loudness</b><span>−14 à −6 LUFS</span></div>
+      <div><b>13 styles</b><span>Afro & internationaux</span></div>
+    </div>
+  </div>
+
+  <button class="hero-cta" id="heroStart" type="button">COMMENCER LE MASTERING ›</button>
+  <div class="hero-foot">⊘ Traitement 100 % local &amp; confidentiel — signé Studio Rudis</div>
+</section>
+
+<!-- APPLICATION (masquée jusqu'au démarrage) -->
+<div id="app" style="display:none">
 
 <header>
   <div class="brand">
     <h1>MasterPro&nbsp;AI</h1>
     <small>Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v2.1</span>
+  <span class="verchip" id="verchip">v2.4</span>
 </header>
 
 <!-- IMPORT -->
@@ -185,6 +296,12 @@
 <!-- MASTERING -->
 <section class="panel" id="masterpanel">
   <h2>5 · Mastering</h2>
+  <div class="subhead">Référence tonale (facultatif)</div>
+  <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px; line-height:1.5;">Importez un morceau <b>que vous possédez</b> dont vous aimez le son. L'app le compare au vôtre et suggère des ajustements. Le fichier est analysé localement puis oublié — rien n'est conservé ni envoyé.</div>
+  <button class="btn ghost" id="refbtn" type="button" style="margin-top:0">Choisir un morceau de référence</button>
+  <span id="refname" style="font-size:12.5px; color:var(--muted); margin-left:8px">aucune référence</span>
+  <input type="file" id="refinput" accept="audio/*,.wav,.mp3,.aif,.aiff,.flac,.aac,.m4a,.ogg">
+  <div id="refresult" style="display:none; margin-top:12px; font-size:13.5px; line-height:1.7; color:var(--muted);"></div>
   <div class="subhead">Style musical</div>
   <div id="styledetect" style="font-size:13px; color:var(--muted); margin-bottom:8px;">Importez un titre : le style sera détecté automatiquement.</div>
   <button class="chip" id="resetproj" type="button" style="display:none; margin-bottom:8px">↺ Revenir aux réglages par défaut du style</button>
@@ -296,9 +413,10 @@
 </section>
 
 <footer>
-  MasterPro AI <span class="v" id="verfoot">v2.1</span> — Studio Rudis · Douala<br>
+  MasterPro AI <span class="v" id="verfoot">v2.4</span> — Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
+</div><!-- /#app -->
 
 <script src="lame.min.js"></script>
 <script>
@@ -309,9 +427,23 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v2.1";
+const APP_VERSION = "v2.4";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
+
+/* ---------- Écran d'accueil -> application ---------- */
+function enterApp(openPicker){
+  const hero = document.getElementById("hero");
+  if (hero) hero.style.display = "none";
+  document.getElementById("app").style.display = "block";
+  if (openPicker) setTimeout(() => document.getElementById("fileinput").click(), 60);
+}
+(function(){
+  const start = document.getElementById("heroStart");
+  const drop = document.getElementById("heroDrop");
+  if (start) start.addEventListener("click", () => enterApp(true));
+  if (drop) drop.addEventListener("click", () => enterApp(true));
+})();
 
 /* ---------- État global ---------- */
 let audioCtx = null;
@@ -1097,6 +1229,89 @@ function lowShelfCoeffs(fs, f0, gainDb){
     a1: -2*((A-1) + (A+1)*cw)/a0,
     a2: ((A+1) + (A-1)*cw - 2*sqA*alpha)/a0
   };
+}
+
+/* ============================================================
+   RÉFÉRENCE TONALE — import d'un morceau que l'utilisateur possède,
+   analyse locale, comparaison au mix, suggestions d'ajustement.
+   Aucune donnée conservée ni envoyée.
+   ============================================================ */
+$("refbtn").addEventListener("click", () => $("refinput").click());
+$("refinput").addEventListener("change", async () => {
+  const f = $("refinput").files[0];
+  if (!f || !buffer){ if (!buffer) alert("Importez d'abord votre mix, puis la référence."); return; }
+  try{
+    $("refname").textContent = "analyse…";
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const data = await f.arrayBuffer();
+    let ref;
+    try{ ref = await audioCtx.decodeAudioData(data.slice(0)); }
+    catch(e){ $("refname").textContent = "format non lu"; alert("Format de référence non reconnu. Essayez WAV, MP3 ou M4A."); return; }
+    // profil tonal des deux morceaux : niveaux relatifs par bande
+    const refProfile = await tonalProfile(chansOf(ref), ref.sampleRate);
+    const mixProfile = await tonalProfile(chansOf(buffer), buffer.sampleRate);
+    $("refname").textContent = f.name;
+    showRefComparison(mixProfile, refProfile);
+  }catch(e){
+    $("refname").textContent = "erreur";
+  }
+});
+
+/* Profil tonal : énergie relative (dB vs RMS global) de 5 bandes + largeur stéréo */
+async function tonalProfile(chans, sr){
+  const n = chans[0].length;
+  const mono = new Float32Array(n);
+  if (chans[1]){ for (let i = 0; i < n; i++) mono[i] = (chans[0][i]+chans[1][i])*0.5; }
+  else mono.set(chans[0]);
+  let sum = 0; for (let i = 0; i < n; i++) sum += mono[i]*mono[i];
+  const rmsDb = 10*Math.log10(sum/n || 1e-12);
+  async function band(lo, hi){
+    const t = new Float32Array(mono);
+    const f0 = Math.sqrt(lo*hi), c = bandpassCoeffs(sr, f0, f0/(hi-lo));
+    applyBiquad(t, c); await tick(); applyBiquad(t, c); await tick();
+    let s = 0; for (let i = 0; i < n; i++) s += t[i]*t[i];
+    return 10*Math.log10(s/n || 1e-12) - rmsDb;
+  }
+  const p = {
+    grave: await band(40, 120),
+    basmid: await band(120, 500),
+    medium: await band(500, 2000),
+    presence: await band(2000, 6000),
+    air: await band(6000, 16000)
+  };
+  // largeur stéréo
+  if (chans[1]){
+    let mid = 0, side = 0;
+    for (let i = 0; i < n; i++){ const m=(chans[0][i]+chans[1][i])*0.5, s=(chans[0][i]-chans[1][i])*0.5; mid+=m*m; side+=s*s; }
+    p.width = 10*Math.log10((side/n||1e-12)/(mid/n||1e-12));
+  } else p.width = null;
+  return p;
+}
+
+function showRefComparison(mix, ref){
+  const el = $("refresult");
+  el.style.display = "block";
+  const labels = { grave:"Graves", basmid:"Bas-médium", medium:"Médiums", presence:"Présence (voix)", air:"Air (brillance)" };
+  const lines = ["<b>Comparaison à la référence</b> (votre mix vs la référence) :"];
+  const suggestions = [];
+  for (const k of ["grave","basmid","medium","presence","air"]){
+    const d = mix[k] - ref[k];   // >0 : votre mix a plus que la réf
+    const arrow = d > 1 ? "▲ plus" : d < -1 ? "▼ moins" : "= proche";
+    lines.push("• " + labels[k] + " : " + (d>=0?"+":"") + d.toFixed(1) + " dB " + arrow);
+    if (d > 1.5) suggestions.push("baisser " + labels[k].toLowerCase() + " d'environ " + Math.min(3, d-0.5).toFixed(1) + " dB");
+    else if (d < -1.5) suggestions.push("monter " + labels[k].toLowerCase() + " d'environ " + Math.min(3, -d-0.5).toFixed(1) + " dB");
+  }
+  if (mix.width !== null && ref.width !== null){
+    const dw = mix.width - ref.width;
+    lines.push("• Largeur stéréo : " + (dw>=0?"+":"") + dw.toFixed(1) + " dB " + (Math.abs(dw)<1.5?"= proche":dw>0?"▲ plus large":"▼ plus étroit"));
+  }
+  if (suggestions.length){
+    lines.push("<br><b>Pistes d'ajustement</b> (avec l'égaliseur ci-dessous) : " + suggestions.join(" · ") + ".");
+  } else {
+    lines.push("<br>Votre équilibre tonal est déjà proche de la référence. 👌");
+  }
+  lines.push("<br><span style='font-size:12px'>Ce sont des repères, pas une obligation — votre oreille décide.</span>");
+  el.innerHTML = lines.join("<br>");
 }
 
 /* ============================================================

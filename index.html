@@ -27,6 +27,22 @@
   .brand{display:flex; align-items:baseline; gap:10px;}
   header{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:18px; flex-wrap:wrap;}
   #backHome{background:transparent; border:1px solid var(--border); color:var(--gold); border-radius:10px; padding:8px 14px; font-size:14px; font-weight:600; cursor:pointer; align-self:center;}
+
+  /* Licence */
+  #licchip{align-self:center; background:rgba(56,225,255,.08); border:1px solid rgba(56,225,255,.4);
+    color:var(--gold); border-radius:999px; padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer;}
+  #licchip.active{background:rgba(212,168,83,.1); border-color:rgba(212,168,83,.5); color:var(--goldreal);}
+  #licoverlay{display:none; position:fixed; inset:0; z-index:10000; background:rgba(4,8,20,.82);
+    backdrop-filter:blur(5px); align-items:center; justify-content:center; padding:18px;}
+  #licoverlay.show{display:flex;}
+  #licbox{background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:22px;
+    max-width:520px; width:100%; max-height:88vh; overflow:auto;}
+  #licbox h3{margin:0 0 10px; font-size:19px; color:var(--goldreal);}
+  #licbox p{color:var(--muted); font-size:13.5px; line-height:1.6; margin:0 0 14px;}
+  #licbox textarea{width:100%; min-height:96px; background:var(--panel2); border:1px solid var(--border);
+    color:var(--text); border-radius:10px; padding:12px; font-family:ui-monospace,Menlo,monospace; font-size:12.5px;}
+  #licerr{color:var(--red); font-size:13px; margin-top:8px; min-height:18px;}
+  #licbox .licfoot{font-size:12px; margin:14px 0 0; opacity:.8;}
   #backHome:active{transform:scale(.97);}
   .brand{display:flex; align-items:baseline; gap:10px;}
   .brand h1{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,'Inter',sans-serif; font-weight:800; font-size:26px; letter-spacing:.2px; color:var(--goldreal);}
@@ -263,8 +279,25 @@
     <h1>MASTERING AUDIO IA</h1>
     <small>par Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v3.0</span>
+  <button id="licchip" type="button">Découverte</button>
+  <span class="verchip" id="verchip">v3.1</span>
 </header>
+
+<!-- Activation de licence -->
+<div id="licoverlay">
+  <div id="licbox">
+    <h3 id="lictitle">Activer ma licence</h3>
+    <p id="licmsg">En mode découverte, vous pouvez analyser, écouter et masteriser 3 titres. La licence débloque les masterings illimités et tous les exports (WAV 16/24/32 bits, 48 kHz, MP3 320).</p>
+    <textarea id="lickey" placeholder="Collez ici le code reçu (MAIA1.…)" autocomplete="off" spellcheck="false"></textarea>
+    <div id="licerr"></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px">
+      <button class="btn" id="licactivate" type="button">Activer</button>
+      <button class="btn ghost" id="licclose" type="button">Plus tard</button>
+      <button class="btn ghost" id="licremove" type="button" style="display:none">Retirer la licence</button>
+    </div>
+    <p class="licfoot">Pour obtenir une licence, contactez Studio Rudis. Le code fonctionne hors ligne, sur cet appareil.</p>
+  </div>
+</div>
 
 <!-- IMPORT -->
 <section class="panel" id="importpanel">
@@ -478,7 +511,7 @@
 </section>
 
 <footer>
-  MASTERING AUDIO IA <span class="v" id="verfoot">v3.0</span> — par Studio Rudis<br>
+  MASTERING AUDIO IA <span class="v" id="verfoot">v3.1</span> — par Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 </div><!-- /#app -->
@@ -492,9 +525,10 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v3.0";
+const APP_VERSION = "v3.1";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
+
 
 /* ============================================================
    MODE HORS-LIGNE (PWA)
@@ -1990,6 +2024,10 @@ $("masterbtn").addEventListener("click", masterize);
 
 async function masterize(){
   if (!buffer || !origMetrics || busy) return;
+  if (!isLicensed() && freeUsed() >= FREE_MASTERS){
+    openLicense("Vous avez utilisé vos " + FREE_MASTERS + " masterings de découverte. Activez votre licence pour continuer sans limite et débloquer les exports.");
+    return;
+  }
   busy = true;
   $("masterbtn").disabled = true;
   try{
@@ -2219,6 +2257,8 @@ async function masterize(){
     $("abrow").style.display = "flex";
     $("exportbtn").disabled = false;
     $("exportmp3btn").disabled = false;
+    noteFreeUse();
+    updateLicenseUI();
     saveProject();
     switchAB("master");
   }catch(e){
@@ -2292,6 +2332,7 @@ function encodeWavBytes(chans, sr, depth){
 
 async function exportWav(){
   if (!masterBuffer || busy) return;
+  if (!isLicensed()){ openLicense("Les exports sont réservés aux licences. Activez la vôtre pour enregistrer vos masters en WAV et MP3."); return; }
   busy = true;
   $("exportbtn").disabled = true;
   try{
@@ -2421,6 +2462,7 @@ function buildId3(meta){
 $("exportmp3btn").addEventListener("click", exportMp3);
 async function exportMp3(){
   if (!masterBuffer || busy) return;
+  if (!isLicensed()){ openLicense("Les exports sont réservés aux licences. Activez la vôtre pour enregistrer vos masters en WAV et MP3."); return; }
   if (typeof lamejs === "undefined"){ alert("Encodeur MP3 non chargé : vérifiez que lame.min.js est bien téléversé à côté de index.html."); return; }
   busy = true;
   $("exportmp3btn").disabled = true;
@@ -2540,6 +2582,119 @@ window.addEventListener("resize", () => {
     if (buffer){ sizeCanvases(); renderWaveCache(); paintWave(); }
   }, 200);
 });
+
+/* ============================================================
+   LICENCES — codes signés (ECDSA P-256), vérifiés hors ligne.
+   L'app ne contient que la clé PUBLIQUE : elle peut vérifier un code,
+   mais ne peut pas en fabriquer. Seul le panneau d'administration,
+   qui détient la clé privée, peut créer des codes valides.
+   ============================================================ */
+const LIC_PUBKEY = {"kty":"EC","crv":"P-256","x":"_VbWTx3ZUnylUUxW2OYlIGSmpd85hldiCHvXVGsiGho","y":"m_2inpvzXIMD2emGku0jjuv3Lgx1tC74XXvpRmBrQ-M","ext":true};
+const FREE_MASTERS = 3;
+let license = null;
+
+function b64uDecode(s){
+  s = s.replace(/-/g,"+").replace(/_/g,"/");
+  while (s.length % 4) s += "=";
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function verifyLicense(code){
+  try{
+    const parts = String(code).trim().split(".");
+    if (parts.length !== 3 || parts[0] !== "MAIA1") return { ok:false, why:"Ce code n'a pas le bon format." };
+    const payloadBytes = b64uDecode(parts[1]);
+    const sig = b64uDecode(parts[2]);
+    const key = await crypto.subtle.importKey("jwk", LIC_PUBKEY, { name:"ECDSA", namedCurve:"P-256" }, false, ["verify"]);
+    const valid = await crypto.subtle.verify({ name:"ECDSA", hash:"SHA-256" }, key, sig, payloadBytes);
+    if (!valid) return { ok:false, why:"Ce code n'est pas authentique." };
+    const p = JSON.parse(new TextDecoder().decode(payloadBytes));
+    if (p.e && Date.now() > p.e) return { ok:false, why:"Cette licence a expiré le " + new Date(p.e).toLocaleDateString("fr-FR") + "." };
+    return { ok:true, payload:p };
+  }catch(e){
+    return { ok:false, why:"Ce code est illisible. Vérifiez que vous l'avez copié en entier." };
+  }
+}
+
+function freeUsed(){ return parseInt(localStorage.getItem("maia_free_used") || "0", 10); }
+function noteFreeUse(){ if (!license) localStorage.setItem("maia_free_used", String(freeUsed() + 1)); }
+function isLicensed(){ return !!license; }
+
+async function loadStoredLicense(){
+  const saved = localStorage.getItem("maia_lic");
+  if (saved){
+    const r = await verifyLicense(saved);
+    if (r.ok) license = r.payload;
+    else { license = null; localStorage.removeItem("maia_lic"); }
+  }
+  updateLicenseUI();
+}
+
+function updateLicenseUI(){
+  const chip = $("licchip");
+  if (!chip) return;
+  if (license){
+    chip.textContent = "Licence ✓";
+    chip.classList.add("active");
+    chip.title = license.n + (license.e ? " — jusqu'au " + new Date(license.e).toLocaleDateString("fr-FR") : " — à vie");
+  } else {
+    const left = Math.max(0, FREE_MASTERS - freeUsed());
+    chip.textContent = "Découverte · " + left + "/" + FREE_MASTERS;
+    chip.classList.remove("active");
+    chip.title = "Mode découverte : " + left + " mastering(s) restant(s)";
+  }
+}
+
+function openLicense(reason){
+  const box = $("licoverlay");
+  if (!box) return;
+  $("licerr").textContent = "";
+  $("licremove").style.display = license ? "inline-block" : "none";
+  if (license){
+    $("lictitle").textContent = "Licence active";
+    $("licmsg").textContent = "Licence au nom de " + license.n +
+      (license.e ? ", valable jusqu'au " + new Date(license.e).toLocaleDateString("fr-FR") : ", valable à vie") +
+      ". Masterings illimités et tous les exports débloqués.";
+  } else {
+    $("lictitle").textContent = "Activer ma licence";
+    const left = Math.max(0, FREE_MASTERS - freeUsed());
+    $("licmsg").textContent = reason ? reason :
+      "Mode découverte : il vous reste " + left + " mastering(s) sur " + FREE_MASTERS + ", et les exports sont réservés aux licences. " +
+      "La licence débloque les masterings illimités et tous les exports (WAV 16/24/32 bits, 48 kHz, MP3 320).";
+  }
+  box.classList.add("show");
+}
+
+(function(){
+  const chip = $("licchip");
+  if (chip) chip.addEventListener("click", () => openLicense());
+  $("licclose").addEventListener("click", () => $("licoverlay").classList.remove("show"));
+  $("licoverlay").addEventListener("click", e => { if (e.target === $("licoverlay")) $("licoverlay").classList.remove("show"); });
+  $("licactivate").addEventListener("click", async () => {
+    const code = $("lickey").value.trim();
+    if (!code){ $("licerr").textContent = "Collez d'abord votre code."; return; }
+    const r = await verifyLicense(code);
+    if (!r.ok){ $("licerr").textContent = r.why; return; }
+    license = r.payload;
+    localStorage.setItem("maia_lic", code);
+    $("lickey").value = "";
+    updateLicenseUI();
+    $("licoverlay").classList.remove("show");
+    alert("Licence activée — merci " + license.n + " !\nMasterings illimités et exports débloqués.");
+  });
+  $("licremove").addEventListener("click", () => {
+    if (!confirm("Retirer la licence de cet appareil ? Vous pourrez la réactiver avec le même code.")) return;
+    license = null;
+    localStorage.removeItem("maia_lic");
+    updateLicenseUI();
+    $("licoverlay").classList.remove("show");
+  });
+  loadStoredLicense();
+})();
+
 </script>
 </body>
 </html>

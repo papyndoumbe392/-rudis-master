@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0B0E11">
+<meta name="theme-color" content="#070b1a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -263,7 +263,7 @@
     <h1>MASTERING AUDIO IA</h1>
     <small>par Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v2.9</span>
+  <span class="verchip" id="verchip">v3.0</span>
 </header>
 
 <!-- IMPORT -->
@@ -478,7 +478,7 @@
 </section>
 
 <footer>
-  MASTERING AUDIO IA <span class="v" id="verfoot">v2.9</span> — par Studio Rudis<br>
+  MASTERING AUDIO IA <span class="v" id="verfoot">v3.0</span> — par Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 </div><!-- /#app -->
@@ -492,11 +492,56 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v2.9";
+const APP_VERSION = "v3.0";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
-/* ---------- Écran d'accueil -> application ---------- */
+/* ============================================================
+   MODE HORS-LIGNE (PWA)
+   L'app s'installe et fonctionne sans Internet. La page est toujours
+   rechargée depuis le réseau quand il y en a, donc la dernière version
+   mise en ligne s'affiche normalement.
+   ============================================================ */
+(function(){
+  if (!("serviceWorker" in navigator)) return;
+  if (location.protocol === "file:") return;   // inutile en local
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").then(reg => {
+      // Nouvelle version détectée pendant l'utilisation
+      reg.addEventListener("updatefound", () => {
+        const sw = reg.installing;
+        if (!sw) return;
+        sw.addEventListener("statechange", () => {
+          if (sw.state === "installed" && navigator.serviceWorker.controller){
+            showOfflineChip("Nouvelle version disponible — rechargez la page", true);
+          }
+        });
+      });
+      if (reg.active) showOfflineChip("Prêt à fonctionner hors ligne ✓", false);
+    }).catch(() => {});
+  });
+
+  window.addEventListener("offline", () => showOfflineChip("Hors ligne — l'app continue de fonctionner", false));
+  window.addEventListener("online",  () => showOfflineChip("Connexion rétablie", false));
+})();
+
+function showOfflineChip(text, persist){
+  let el = document.getElementById("offchip");
+  if (!el){
+    el = document.createElement("div");
+    el.id = "offchip";
+    el.style.cssText = "position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:9999;" +
+      "background:rgba(12,20,48,.95); color:#dfe7ff; border:1px solid rgba(90,120,220,.5);" +
+      "border-radius:999px; padding:10px 18px; font-size:13px; box-shadow:0 6px 24px rgba(0,0,0,.5);" +
+      "backdrop-filter:blur(6px); cursor:pointer;";
+    el.addEventListener("click", () => { el.remove(); });
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.style.display = "block";
+  if (!persist) setTimeout(() => { if (el) el.style.display = "none"; }, 4000);
+}
+
 function enterApp(openPicker){
   const hero = document.getElementById("hero");
   if (hero) hero.style.display = "none";

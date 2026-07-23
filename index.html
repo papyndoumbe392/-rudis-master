@@ -28,7 +28,15 @@
   header{display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:18px; flex-wrap:wrap;}
   #backHome{background:transparent; border:1px solid var(--border); color:var(--gold); border-radius:10px; padding:8px 14px; font-size:14px; font-weight:600; cursor:pointer; align-self:center;}
 
+  .hero-guide{display:block; text-align:center; text-decoration:none; color:var(--cyan);
+    font-size:14px; margin-top:14px; padding:12px; border:1px solid rgba(56,225,255,.3);
+    border-radius:999px; background:rgba(56,225,255,.05);}
+  #guidelink{align-self:center; text-decoration:none; font-size:19px; line-height:1;
+    border:1px solid var(--border); border-radius:10px; padding:7px 11px;}
+
   /* Licence */
+  #licowner{background:rgba(212,168,83,.08); border:1px solid rgba(212,168,83,.3); color:var(--goldreal);
+    border-radius:12px; padding:9px 14px; font-size:12.5px; margin-bottom:14px; text-align:center; letter-spacing:.02em;}
   #licchip{align-self:center; background:rgba(56,225,255,.08); border:1px solid rgba(56,225,255,.4);
     color:var(--gold); border-radius:999px; padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer;}
   #licchip.active{background:rgba(212,168,83,.1); border-color:rgba(212,168,83,.5); color:var(--goldreal);}
@@ -267,6 +275,7 @@
   </div>
 
   <button class="hero-cta" id="heroStart" type="button">COMMENCER LE MASTERING ›</button>
+  <a class="hero-guide" href="guide.html">📖 Mode d'emploi en images · Illustrated guide (EN)</a>
   <div class="hero-foot">⊘ Traitement 100 % local &amp; confidentiel — signé Studio Rudis</div>
 </section>
 
@@ -279,8 +288,9 @@
     <h1>MASTERING AUDIO IA</h1>
     <small>par Studio Rudis</small>
   </div>
+  <a id="guidelink" href="guide.html" title="Mode d'emploi">📖</a>
   <button id="licchip" type="button">Découverte</button>
-  <span class="verchip" id="verchip">v3.1</span>
+  <span class="verchip" id="verchip">v3.2</span>
 </header>
 
 <!-- Activation de licence -->
@@ -298,6 +308,8 @@
     <p class="licfoot">Pour obtenir une licence, contactez Studio Rudis. Le code fonctionne hors ligne, sur cet appareil.</p>
   </div>
 </div>
+
+<div id="licowner" style="display:none"></div>
 
 <!-- IMPORT -->
 <section class="panel" id="importpanel">
@@ -511,7 +523,7 @@
 </section>
 
 <footer>
-  MASTERING AUDIO IA <span class="v" id="verfoot">v3.1</span> — par Studio Rudis<br>
+  MASTERING AUDIO IA <span class="v" id="verfoot">v3.2</span> — par Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 </div><!-- /#app -->
@@ -525,7 +537,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v3.1";
+const APP_VERSION = "v3.2";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -2293,10 +2305,18 @@ function encodeWavBytes(chans, sr, depth){
   const bytesPerSample = isFloat ? 4 : (depth === "24" ? 3 : 2);
   const blockAlign = nCh * bytesPerSample;
   const dataSize = n * blockAlign;
-  const buf = new ArrayBuffer(44 + dataSize);
+  // Signature de licence (chunk LIST/INFO/ISFT, standard et ignoré par les lecteurs audio)
+  let stamp = licenseStamp();
+  let stampBytes = [];
+  for (let i = 0; i < stamp.length; i++){ const c = stamp.charCodeAt(i); stampBytes.push(c < 128 ? c : 63); }
+  stampBytes.push(0);
+  if (stampBytes.length % 2) stampBytes.push(0);
+  const listSize = 4 + 8 + stampBytes.length;          // "INFO" + en-tête ISFT + texte
+  const tailSize = 8 + listSize;                        // en-tête LIST + contenu
+  const buf = new ArrayBuffer(44 + dataSize + tailSize);
   const v = new DataView(buf);
   const wstr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off+i, s.charCodeAt(i)); };
-  wstr(0, "RIFF"); v.setUint32(4, 36 + dataSize, true); wstr(8, "WAVE");
+  wstr(0, "RIFF"); v.setUint32(4, 36 + dataSize + tailSize, true); wstr(8, "WAVE");
   wstr(12, "fmt "); v.setUint32(16, 16, true);
   v.setUint16(20, isFloat ? 3 : 1, true);          // 3 = IEEE float, 1 = PCM
   v.setUint16(22, nCh, true);
@@ -2327,6 +2347,10 @@ function encodeWavBytes(chans, sr, depth){
       }
     }
   }
+  // chunk LIST/INFO en fin de fichier
+  wstr(off, "LIST"); v.setUint32(off+4, listSize, true); wstr(off+8, "INFO");
+  wstr(off+12, "ISFT"); v.setUint32(off+16, stampBytes.length, true);
+  for (let i = 0; i < stampBytes.length; i++) v.setUint8(off+20+i, stampBytes[i]);
   return buf;
 }
 
@@ -2434,6 +2458,8 @@ function buildId3(meta){
   if (meta.artist) frames.push(id3TextFrame("TPE1", meta.artist));
   if (meta.album)  frames.push(id3TextFrame("TALB", meta.album));
   if (meta.isrc)   frames.push(id3TextFrame("TSRC", meta.isrc));
+  // Signature de licence : permet de savoir de quelle licence provient un master
+  frames.push(id3TextFrame("TENC", licenseStamp()));
   if (meta.cover){
     const mime = meta.coverMime;
     const head = new Uint8Array(1 + mime.length + 1 + 1 + 1);
@@ -2631,16 +2657,60 @@ async function loadStoredLicense(){
     else { license = null; localStorage.removeItem("maia_lic"); }
   }
   updateLicenseUI();
+  if (license) checkRevocation();
+}
+
+/* Licences bloquées : la liste est publiée en ligne (revoked.json).
+   Consultée dès qu'il y a du réseau, puis mémorisée pour s'appliquer
+   aussi hors ligne. Un code partagé peut donc être désactivé à distance. */
+async function checkRevocation(){
+  if (!license) return;
+  // liste déjà connue (s'applique même sans réseau)
+  try{
+    const known = JSON.parse(localStorage.getItem("maia_revoked") || "[]");
+    if (known.indexOf(license.i) !== -1){ revokeNow(); return; }
+  }catch(e){}
+  if (!navigator.onLine) return;
+  try{
+    const res = await fetch("./revoked.json?ts=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.revoked || []);
+    localStorage.setItem("maia_revoked", JSON.stringify(list));
+    if (list.indexOf(license.i) !== -1) revokeNow();
+  }catch(e){ /* hors ligne ou liste absente : on ne bloque rien */ }
+}
+function revokeNow(){
+  const nom = license ? license.n : "";
+  license = null;
+  localStorage.removeItem("maia_lic");
+  updateLicenseUI();
+  openLicense("Cette licence" + (nom ? " (" + nom + ")" : "") + " a été désactivée par Studio Rudis. "
+    + "Si vous pensez qu'il s'agit d'une erreur, contactez-nous pour obtenir un nouveau code.");
+}
+window.addEventListener("online", () => { if (license) checkRevocation(); });
+
+function licenseStamp(){
+  return license ? ("MASTERING AUDIO IA - licence " + license.n + " (" + license.i + ")")
+                 : "MASTERING AUDIO IA - mode decouverte";
 }
 
 function updateLicenseUI(){
   const chip = $("licchip");
   if (!chip) return;
+  const owner = $("licowner");
   if (license){
     chip.textContent = "Licence ✓";
     chip.classList.add("active");
     chip.title = license.n + (license.e ? " — jusqu'au " + new Date(license.e).toLocaleDateString("fr-FR") : " — à vie");
+    if (owner){
+      owner.style.display = "block";
+      owner.textContent = "Licence personnelle de " + license.n + " · " + license.i
+        + (license.e ? " · valable jusqu'au " + new Date(license.e).toLocaleDateString("fr-FR") : " · à vie")
+        + " — vos exports portent cette signature.";
+    }
   } else {
+    if (owner) owner.style.display = "none";
     const left = Math.max(0, FREE_MASTERS - freeUsed());
     chip.textContent = "Découverte · " + left + "/" + FREE_MASTERS;
     chip.classList.remove("active");

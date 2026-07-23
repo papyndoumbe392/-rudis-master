@@ -19,6 +19,7 @@ const CACHE = "mastering-audio-ia-v3";
 const ASSETS = [
   "./",
   "./index.html",
+  "./guide.html",
   "./globe.png",
   "./lame.min.js",
   "./manifest.json",

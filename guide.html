@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MASTERING AUDIO IA — Le guide en BD</title>
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#070b1a">
+<style>
+  :root{
+    --bg:#070b1a; --panel:#111a35; --panel2:#0c1430; --line:#26356a;
+    --text:#dfe7ff; --dim:#8ea0c8; --cyan:#38e1ff; --violet:#a24bff; --gold:#D4A853; --ok:#3FB68B;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif;
+    background-image:radial-gradient(ellipse 80% 45% at 50% -5%, rgba(120,90,255,.22), transparent);
+    line-height:1.55;}
+  .wrap{max-width:660px; margin:0 auto; padding:26px 16px 70px;}
+
+  .langbar{display:flex; justify-content:center; gap:8px; margin-bottom:22px;}
+  .langbar button{background:transparent; border:1px solid var(--line); color:var(--dim);
+    border-radius:999px; padding:9px 20px; font:inherit; font-size:14px; font-weight:600; cursor:pointer;}
+  .langbar button.on{background:rgba(56,225,255,.1); border-color:var(--cyan); color:var(--cyan);}
+
+  .eyebrow{font-size:11px; letter-spacing:.26em; text-transform:uppercase; color:var(--cyan);
+    text-align:center; margin-bottom:8px;}
+  h1{font-size:clamp(26px,7vw,38px); text-align:center; line-height:1.15; font-weight:800; margin-bottom:10px;}
+  h1 span{color:var(--gold);}
+  .intro{text-align:center; color:var(--dim); font-size:15px; margin-bottom:30px;}
+
+  .scene{background:var(--panel); border:1px solid var(--line); border-radius:20px;
+    padding:22px 20px 20px; margin-bottom:16px; position:relative; overflow:hidden;}
+  .scene::before{content:""; position:absolute; inset:0 0 auto 0; height:3px;
+    background:linear-gradient(90deg,var(--cyan),var(--violet));}
+  .num{display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px;
+    border-radius:50%; background:linear-gradient(140deg,#1f6bff,#7b3cff); color:#fff;
+    font-weight:800; font-size:17px; margin-bottom:12px; box-shadow:0 0 18px rgba(80,120,255,.5);}
+  .scene h2{font-size:19px; font-weight:700; margin-bottom:10px;}
+  .art{font-size:44px; line-height:1; text-align:center; margin:6px 0 14px; letter-spacing:6px;}
+  .bubble{background:var(--panel2); border:1px solid var(--line); border-radius:16px;
+    padding:14px 16px; font-size:15px; position:relative; margin-bottom:10px;}
+  .bubble::after{content:""; position:absolute; left:26px; bottom:-9px; width:16px; height:16px;
+    background:var(--panel2); border-right:1px solid var(--line); border-bottom:1px solid var(--line);
+    transform:rotate(45deg);}
+  .steps{list-style:none; margin-top:14px;}
+  .steps li{padding:9px 0 9px 30px; position:relative; font-size:14.5px; color:var(--text); border-bottom:1px solid rgba(38,53,106,.5);}
+  .steps li:last-child{border-bottom:0;}
+  .steps li::before{content:"→"; position:absolute; left:6px; color:var(--cyan); font-weight:700;}
+  .tip{margin-top:12px; background:rgba(212,168,83,.08); border:1px solid rgba(212,168,83,.3);
+    color:var(--gold); border-radius:12px; padding:11px 14px; font-size:13.5px;}
+  .warn{margin-top:12px; background:rgba(224,82,82,.08); border:1px solid rgba(224,82,82,.32);
+    color:#ff9a9a; border-radius:12px; padding:11px 14px; font-size:13.5px;}
+  b{color:var(--gold); font-weight:700;}
+  .end{text-align:center; color:var(--dim); font-size:13.5px; margin-top:28px; line-height:1.8;}
+  .cta{display:block; text-align:center; text-decoration:none; margin:24px auto 0; max-width:420px;
+    background:linear-gradient(100deg,#1f6bff,#7b3cff); color:#fff; border-radius:999px;
+    padding:17px; font-weight:700; font-size:16px; box-shadow:0 0 34px rgba(80,120,255,.45);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="langbar">
+    <button id="btnfr" class="on" type="button">🇫🇷 Français</button>
+    <button id="btnen" type="button">🇬🇧 English</button>
+  </div>
+
+  <div class="eyebrow" id="eyebrow"></div>
+  <h1 id="title"></h1>
+  <p class="intro" id="intro"></p>
+
+  <div id="scenes"></div>
+
+  <a class="cta" id="cta" href="./">…</a>
+  <p class="end" id="end"></p>
+</div>
+
+<script>
+"use strict";
+
+const CONTENT = {
+  fr: {
+    eyebrow: "Mode d'emploi illustré",
+    title: "MASTERING AUDIO IA<br><span>Le guide en BD</span>",
+    intro: "Neuf étapes simples pour transformer votre mix en master professionnel. Pas besoin d'être ingénieur du son.",
+    cta: "▶ Ouvrir l'application",
+    end: "MASTERING AUDIO IA — par Studio Rudis<br>Votre musique ne quitte jamais votre appareil.",
+    scenes: [
+      { art:"📱 ⬇️ 🏠", h:"Installer l'application",
+        bubble:"Une fois installée, elle s'ouvre comme une vraie app, et fonctionne même sans Internet.",
+        steps:[
+          "<b>iPhone / iPad</b> : ouvrez le lien dans <b>Safari</b> → bouton Partager → « Sur l'écran d'accueil »",
+          "<b>Android</b> : ouvrez dans <b>Chrome</b> → menu ⋮ → « Ajouter à l'écran d'accueil »",
+          "<b>Mac</b> : Safari → Fichier → « Ajouter au Dock »",
+          "<b>PC Windows</b> : Chrome ou Edge → icône d'installation dans la barre d'adresse"
+        ],
+        tip:"Rechargez la page deux fois après l'installation : la première prépare le mode hors ligne." },
+
+      { art:"🎵 ➜ 📥", h:"Importer votre chanson",
+        bubble:"Glissez votre fichier, ou touchez « Choisir un fichier ». L'app accepte WAV, MP3, FLAC, AAC, M4A et OGG.",
+        steps:[
+          "Utilisez votre <b>mix final</b>, celui qui sonne bien dans votre studio",
+          "Laissez de la marge : votre mix doit crêter vers <b>−6 dB</b>, pas à 0",
+          "Le fichier reste sur votre appareil : rien n'est envoyé sur Internet"
+        ],
+        warn:"Le mastering ne répare pas un mauvais mix. Si la voix est noyée ou le grave brouillon, retournez au mixage d'abord." },
+
+      { art:"👂 🧠 🎶", h:"L'app écoute et reconnaît le style",
+        bubble:"En quelques secondes, elle mesure le tempo, l'équilibre des fréquences, la dynamique — et propose un style.",
+        steps:[
+          "Afropop, Dancehall, Makossa, Bikutsi, R&B, Pop, Rock, Reggae, EDM, Hip-hop, Gospel, Jazz…",
+          "Chaque style règle l'égaliseur, la compression et le grave à votre place",
+          "Vous pouvez toujours changer le style proposé"
+        ],
+        tip:"Les diagnostics vous signalent aussi les défauts : grave hors phase, résonance, dynamique trop écrasée." },
+
+      { art:"🔊 📏 🎯",  h:"Choisir la puissance (LUFS)",
+        bubble:"Le LUFS mesure le volume ressenti. Plus le chiffre est proche de zéro, plus c'est fort.",
+        steps:[
+          "<b>−14</b> : Spotify, Apple Music, YouTube — le standard streaming",
+          "<b>−10</b> : puissant, pour le club et la radio locale",
+          "<b>−8 à −6</b> : très fort, mais la dynamique en souffre"
+        ],
+        tip:"En cas de doute : −14 pour les plateformes, −10 pour un titre qui doit taper fort." },
+
+      { art:"⚙️ ✨ 🎚️", h:"Masteriser",
+        bubble:"Touchez « Masteriser ». L'app travaille en plusieurs passes et se corrige elle-même jusqu'à atteindre votre cible.",
+        steps:[
+          "Égaliseur, grave intelligent, compresseur, de-esser, saturation, limiteur True Peak",
+          "Le grave a son propre limiteur : le kick ne fait plus pomper tout le mix",
+          "Les résultats s'affichent en chiffres : LUFS obtenu, True Peak, réductions appliquées"
+        ] },
+
+      { art:"🅰️ ⇄ 🅱️", h:"Comparer avant / après",
+        bubble:"Le bouton A/B bascule entre l'original et le master, à volume égal.",
+        steps:[
+          "À volume égal, seule la <b>qualité</b> change — sinon le plus fort semble toujours meilleur",
+          "Écoutez le kick, la clarté de la voix, la brillance",
+          "Le graphique montre le volume tout au long du morceau"
+        ],
+        tip:"Écoutez sur plusieurs enceintes : téléphone, voiture, casque. Un bon master tient partout." },
+
+      { art:"⭐ 🎧 ⚖️", h:"Utiliser une chanson de référence",
+        bubble:"Importez un titre que vous possédez et dont vous aimez le son. L'app compare et rapproche le vôtre.",
+        steps:[
+          "Elle mesure les écarts : graves, médiums, présence, brillance, largeur stéréo",
+          "Cochez « Rapprocher automatiquement » pour que l'égaliseur s'ajuste tout seul",
+          "Choisissez une référence du <b>même style</b> que votre titre"
+        ],
+        warn:"Utilisez uniquement de la musique que vous possédez légalement." },
+
+      { art:"💾 📤 🎬", h:"Exporter votre master",
+        bubble:"Choisissez le format selon la destination.",
+        steps:[
+          "<b>MP3 320</b> : WhatsApp, écoute rapide — avec pochette et infos du titre",
+          "<b>WAV 24 bits · 48 kHz</b> : pour un clip vidéo, la TV, YouTube",
+          "<b>WAV 16 bits</b> : pour un CD",
+          "<b>WAV 32 bits float</b> : pour le montage professionnel"
+        ],
+        tip:"Pour les plateformes de streaming, envoyez le WAV et non le MP3 : elles refont la compression elles-mêmes." },
+
+      { art:"🔑 ✅ ∞", h:"Activer votre licence",
+        bubble:"En mode découverte : analyse, écoute et 3 masterings gratuits. Les exports demandent une licence.",
+        steps:[
+          "Touchez le badge <b>Découverte</b> en haut à droite",
+          "Collez le code reçu par WhatsApp, puis « Activer »",
+          "Le badge passe à <b>Licence ✓</b> : masterings illimités et tous les exports"
+        ],
+        warn:"Votre licence est personnelle et votre nom s'inscrit dans les fichiers exportés. Un code partagé peut être désactivé." }
+    ]
+  },
+
+  en: {
+    eyebrow: "Illustrated user guide",
+    title: "MASTERING AUDIO IA<br><span>The comic guide</span>",
+    intro: "Nine simple steps to turn your mix into a professional master. No engineering degree required.",
+    cta: "▶ Open the app",
+    end: "MASTERING AUDIO IA — by Studio Rudis<br>Your music never leaves your device.",
+    scenes: [
+      { art:"📱 ⬇️ 🏠", h:"Install the app",
+        bubble:"Once installed it opens like a real app, and works even without an internet connection.",
+        steps:[
+          "<b>iPhone / iPad</b>: open the link in <b>Safari</b> → Share button → “Add to Home Screen”",
+          "<b>Android</b>: open in <b>Chrome</b> → menu ⋮ → “Add to Home screen”",
+          "<b>Mac</b>: Safari → File → “Add to Dock”",
+          "<b>Windows PC</b>: Chrome or Edge → install icon in the address bar"
+        ],
+        tip:"Reload the page twice after installing: the first load prepares offline mode." },
+
+      { art:"🎵 ➜ 📥", h:"Import your song",
+        bubble:"Drag your file in, or tap “Choose a file”. WAV, MP3, FLAC, AAC, M4A and OGG are accepted.",
+        steps:[
+          "Use your <b>final mix</b> — the one that sounds right in your studio",
+          "Leave headroom: your mix should peak around <b>−6 dB</b>, not at 0",
+          "The file stays on your device: nothing is uploaded"
+        ],
+        warn:"Mastering cannot fix a bad mix. If the vocal is buried or the low end is muddy, go back to the mix first." },
+
+      { art:"👂 🧠 🎶", h:"The app listens and finds the style",
+        bubble:"In seconds it measures tempo, frequency balance and dynamics — then suggests a style.",
+        steps:[
+          "Afropop, Dancehall, Makossa, Bikutsi, R&B, Pop, Rock, Reggae, EDM, Hip-hop, Gospel, Jazz…",
+          "Each style presets the equaliser, compression and low end for you",
+          "You can always change the suggested style"
+        ],
+        tip:"The diagnostics also flag problems: out-of-phase bass, resonance, over-squashed dynamics." },
+
+      { art:"🔊 📏 🎯", h:"Choose the loudness (LUFS)",
+        bubble:"LUFS measures perceived loudness. The closer to zero, the louder.",
+        steps:[
+          "<b>−14</b>: Spotify, Apple Music, YouTube — the streaming standard",
+          "<b>−10</b>: powerful, for clubs and local radio",
+          "<b>−8 to −6</b>: very loud, but dynamics suffer"
+        ],
+        tip:"When unsure: −14 for streaming platforms, −10 for a track that must hit hard." },
+
+      { art:"⚙️ ✨ 🎚️", h:"Master it",
+        bubble:"Tap “Masteriser”. The app works in several passes and corrects itself until it reaches your target.",
+        steps:[
+          "Equaliser, smart low end, compressor, de-esser, saturation, True Peak limiter",
+          "The bass gets its own limiter: the kick no longer pumps the whole mix",
+          "Results are shown as numbers: LUFS reached, True Peak, gain reduction applied"
+        ] },
+
+      { art:"🅰️ ⇄ 🅱️", h:"Compare before / after",
+        bubble:"The A/B button switches between original and master, at matched loudness.",
+        steps:[
+          "At matched loudness only <b>quality</b> changes — otherwise louder always sounds better",
+          "Listen to the kick, the vocal clarity, the top end",
+          "The graph shows loudness across the whole song"
+        ],
+        tip:"Check on several systems: phone, car, headphones. A good master travels everywhere." },
+
+      { art:"⭐ 🎧 ⚖️", h:"Use a reference track",
+        bubble:"Import a song you own whose sound you love. The app compares and moves yours closer.",
+        steps:[
+          "It measures the gaps: lows, mids, presence, air, stereo width",
+          "Tick “Rapprocher automatiquement” to let the equaliser adjust itself",
+          "Pick a reference in the <b>same style</b> as your track"
+        ],
+        warn:"Only use music you legally own." },
+
+      { art:"💾 📤 🎬", h:"Export your master",
+        bubble:"Pick the format that matches where the music is going.",
+        steps:[
+          "<b>MP3 320</b>: WhatsApp, quick listening — with cover art and track info",
+          "<b>WAV 24-bit · 48 kHz</b>: for music videos, TV, YouTube",
+          "<b>WAV 16-bit</b>: for CD",
+          "<b>WAV 32-bit float</b>: for professional post-production"
+        ],
+        tip:"For streaming platforms send the WAV, not the MP3: they run their own encoding." },
+
+      { art:"🔑 ✅ ∞", h:"Activate your licence",
+        bubble:"Trial mode gives you analysis, playback and 3 free masters. Exports require a licence.",
+        steps:[
+          "Tap the <b>Découverte</b> badge at the top right",
+          "Paste the code you received on WhatsApp, then “Activer”",
+          "The badge turns to <b>Licence ✓</b>: unlimited masters and all exports"
+        ],
+        warn:"Your licence is personal and your name is written into exported files. A shared code can be disabled." }
+    ]
+  }
+};
+
+function render(lang){
+  const c = CONTENT[lang];
+  document.documentElement.lang = lang;
+  document.getElementById("eyebrow").textContent = c.eyebrow;
+  document.getElementById("title").innerHTML = c.title;
+  document.getElementById("intro").textContent = c.intro;
+  document.getElementById("cta").textContent = c.cta;
+  document.getElementById("end").innerHTML = c.end;
+  document.getElementById("scenes").innerHTML = c.scenes.map((s, i) =>
+    '<div class="scene">'
+    + '<div class="num">' + (i+1) + '</div>'
+    + '<div class="art">' + s.art + '</div>'
+    + '<h2>' + s.h + '</h2>'
+    + '<div class="bubble">' + s.bubble + '</div>'
+    + (s.steps ? '<ul class="steps">' + s.steps.map(x => '<li>' + x + '</li>').join("") + '</ul>' : "")
+    + (s.tip ? '<div class="tip">💡 ' + s.tip + '</div>' : "")
+    + (s.warn ? '<div class="warn">⚠️ ' + s.warn + '</div>' : "")
+    + '</div>'
+  ).join("");
+  document.getElementById("btnfr").classList.toggle("on", lang === "fr");
+  document.getElementById("btnen").classList.toggle("on", lang === "en");
+  try{ localStorage.setItem("maia_guide_lang", lang); }catch(e){}
+}
+document.getElementById("btnfr").addEventListener("click", () => render("fr"));
+document.getElementById("btnen").addEventListener("click", () => render("en"));
+
+let start = "fr";   // français par défaut ; l'anglais reste à un clic
+try{
+  const saved = localStorage.getItem("maia_guide_lang");
+  if (saved) start = saved;
+}catch(e){}
+render(start);
+</script>
+</body>
+</html>

@@ -31,8 +31,8 @@
   .hero-guide{display:block; text-align:center; text-decoration:none; color:var(--cyan);
     font-size:14px; margin-top:14px; padding:12px; border:1px solid rgba(56,225,255,.3);
     border-radius:999px; background:rgba(56,225,255,.05);}
-  #guidelink{align-self:center; text-decoration:none; font-size:19px; line-height:1;
-    border:1px solid var(--border); border-radius:10px; padding:7px 11px;}
+  #guidelink{align-self:center; text-decoration:none; font-size:13.5px; font-weight:600; line-height:1;
+    color:var(--gold); border:1px solid var(--border); border-radius:10px; padding:8px 12px; white-space:nowrap;}
 
   /* Licence */
   #licowner{background:rgba(212,168,83,.08); border:1px solid rgba(212,168,83,.3); color:var(--goldreal);
@@ -275,7 +275,7 @@
   </div>
 
   <button class="hero-cta" id="heroStart" type="button">COMMENCER LE MASTERING ›</button>
-  <a class="hero-guide" href="guide.html">📖 Mode d'emploi en images · Illustrated guide (EN)</a>
+  <a class="hero-guide" href="guide.html">📖 Manuel d'utilisation · User guide (English)</a>
   <div class="hero-foot">⊘ Traitement 100 % local &amp; confidentiel — signé Studio Rudis</div>
 </section>
 
@@ -288,9 +288,9 @@
     <h1>MASTERING AUDIO IA</h1>
     <small>par Studio Rudis</small>
   </div>
-  <a id="guidelink" href="guide.html" title="Mode d'emploi">📖</a>
+  <a id="guidelink" href="guide.html" title="Manuel d'utilisation · User guide">📖 Guide</a>
   <button id="licchip" type="button">Découverte</button>
-  <span class="verchip" id="verchip">v3.2</span>
+  <span class="verchip" id="verchip">v3.3</span>
 </header>
 
 <!-- Activation de licence -->
@@ -523,7 +523,7 @@
 </section>
 
 <footer>
-  MASTERING AUDIO IA <span class="v" id="verfoot">v3.2</span> — par Studio Rudis<br>
+  MASTERING AUDIO IA <span class="v" id="verfoot">v3.3</span> — par Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 </div><!-- /#app -->
@@ -537,7 +537,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v3.2";
+const APP_VERSION = "v3.3";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 

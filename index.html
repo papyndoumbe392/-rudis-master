@@ -263,7 +263,7 @@
     <h1>MASTERING AUDIO IA</h1>
     <small>par Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v2.8</span>
+  <span class="verchip" id="verchip">v2.9</span>
 </header>
 
 <!-- IMPORT -->
@@ -465,12 +465,20 @@
       <div class="cell"><div class="k">Limiteur du grave</div><div class="v" id="mGrLow">—</div></div>
       <div class="cell"><div class="k">Anti-boom</div><div class="v" id="mBoom">—</div></div>
     </div>
+    <div class="subhead" style="margin-top:16px">Loudness le long du morceau</div>
+    <canvas id="lufscurve" height="150" style="width:100%; display:block; border:1px solid var(--border); border-radius:10px; background:var(--panel2);"></canvas>
+    <div style="display:flex; gap:16px; justify-content:center; font-size:12px; color:var(--muted); margin-top:6px; flex-wrap:wrap;">
+      <span><span style="display:inline-block;width:14px;height:3px;background:var(--muted);vertical-align:middle;border-radius:2px"></span> Original</span>
+      <span><span style="display:inline-block;width:14px;height:3px;background:var(--gold);vertical-align:middle;border-radius:2px"></span> Master</span>
+      <span><span style="display:inline-block;width:14px;height:3px;background:var(--goldreal);vertical-align:middle;border-radius:2px"></span> Cible</span>
+    </div>
+    <div id="curvenote" style="margin-top:8px; font-size:13px; line-height:1.6; color:var(--muted);"></div>
     <div id="masternote" style="margin-top:10px; font-size:13.5px; line-height:1.7; color:var(--muted);"></div>
   </div>
 </section>
 
 <footer>
-  MASTERING AUDIO IA <span class="v" id="verfoot">v2.8</span> — par Studio Rudis<br>
+  MASTERING AUDIO IA <span class="v" id="verfoot">v2.9</span> — par Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 </div><!-- /#app -->
@@ -484,7 +492,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v2.8";
+const APP_VERSION = "v2.9";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -991,6 +999,113 @@ function chansOf(buf){
 }
 
 /* Mesures complètes (full=true : + stats globales) */
+/* ============================================================
+   LOUDNESS PAR SECTION — courbe du short-term LUFS (fenêtre 3 s, pas 1 s)
+   Montre comment le volume évolue : intro, couplets, refrains.
+   ============================================================ */
+async function loudnessCurve(chans, sr){
+  const n = chans[0].length;
+  const coeffs = kWeightingCoeffs(sr);
+  const ks = [];
+  for (let c = 0; c < chans.length; c++){
+    const k = new Float32Array(chans[c]);
+    applyBiquad(k, coeffs.shelf); await tick();
+    applyBiquad(k, coeffs.hp);    await tick();
+    ks.push(k);
+  }
+  // somme cumulée de l'énergie pondérée
+  const pref = new Float64Array(n + 1);
+  let acc = 0;
+  if (ks.length === 2){
+    const a = ks[0], b = ks[1];
+    for (let i = 0; i < n; i++){ acc += a[i]*a[i] + b[i]*b[i]; pref[i+1] = acc; }
+  } else {
+    const a = ks[0];
+    for (let i = 0; i < n; i++){ acc += a[i]*a[i]; pref[i+1] = acc; }
+  }
+  await tick();
+  const W = Math.round(3 * sr), H = Math.round(sr);   // fenêtre 3 s, pas 1 s
+  const pts = [];
+  for (let s = 0; s + W <= n; s += H){
+    const p = (pref[s+W] - pref[s]) / W;
+    const lufs = -0.691 + 10*Math.log10(p > 1e-12 ? p : 1e-12);
+    pts.push({ t: (s + W/2) / sr, lufs: lufs });
+  }
+  return pts;
+}
+
+let lastCurves = null;   // dernières courbes de loudness (pour le redimensionnement)
+window.addEventListener("resize", () => {
+  if (lastCurves) drawLoudnessCurve(lastCurves.orig, lastCurves.mast, lastCurves.target);
+});
+
+function drawLoudnessCurve(origPts, mastPts, target){
+  const cv = $("lufscurve");
+  if (!cv) return;
+  const dpr = window.devicePixelRatio || 1;
+  const wCss = cv.clientWidth || 600, hCss = 150;
+  cv.width = Math.round(wCss * dpr); cv.height = Math.round(hCss * dpr);
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, wCss, hCss);
+  const all = origPts.concat(mastPts).map(p => p.lufs).filter(v => isFinite(v) && v > -70);
+  if (!all.length) return;
+  const lo = Math.min(Math.min.apply(null, all), target) - 3;
+  const hi = Math.max(Math.max.apply(null, all), target) + 2;
+  const dur = Math.max(origPts.length ? origPts[origPts.length-1].t : 1, 1);
+  const padL = 34, padR = 8, padT = 8, padB = 18;
+  const X = t => padL + (t/dur) * (wCss - padL - padR);
+  const Y = v => padT + (1 - (v - lo)/(hi - lo)) * (hCss - padT - padB);
+  // grille horizontale tous les 3 LU
+  g.font = "10px -apple-system,sans-serif";
+  for (let v = Math.ceil(lo/3)*3; v <= hi; v += 3){
+    g.strokeStyle = "rgba(140,160,220,.14)"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(wCss - padR, Y(v)); g.stroke();
+    g.fillStyle = "rgba(160,180,220,.65)"; g.fillText(v.toFixed(0), 4, Y(v) + 3);
+  }
+  // ligne de cible
+  g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--goldreal").trim() || "#D4A853";
+  g.setLineDash([5,4]); g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(padL, Y(target)); g.lineTo(wCss - padR, Y(target)); g.stroke();
+  g.setLineDash([]);
+  // repères de temps
+  g.fillStyle = "rgba(160,180,220,.6)";
+  for (let t = 0; t <= dur; t += Math.max(15, Math.round(dur/6/15)*15)){
+    const m = Math.floor(t/60), s = Math.round(t%60);
+    g.fillText(m + ":" + (s<10?"0":"") + s, X(t) - 10, hCss - 5);
+  }
+  const line = (pts, color, width) => {
+    g.strokeStyle = color; g.lineWidth = width; g.lineJoin = "round";
+    g.beginPath();
+    let started = false;
+    for (const p of pts){
+      if (!isFinite(p.lufs) || p.lufs < -70) { started = false; continue; }
+      const x = X(p.t), y = Y(p.lufs);
+      if (!started){ g.moveTo(x, y); started = true; } else g.lineTo(x, y);
+    }
+    g.stroke();
+  };
+  const cs = getComputedStyle(document.documentElement);
+  line(origPts, (cs.getPropertyValue("--muted").trim() || "#8ea0c8"), 1.6);
+  line(mastPts, (cs.getPropertyValue("--gold").trim() || "#38e1ff"), 2.4);
+}
+
+function describeCurve(mastPts, target){
+  const vals = mastPts.map(p => p.lufs).filter(v => isFinite(v) && v > -70);
+  if (vals.length < 3){ $("curvenote").textContent = ""; return; }
+  const mean = vals.reduce((a,b)=>a+b,0)/vals.length;
+  const sd = Math.sqrt(vals.reduce((a,b)=>a+(b-mean)*(b-mean),0)/vals.length);
+  let iMin = 0, iMax = 0;
+  mastPts.forEach((p,i) => { if (isFinite(p.lufs)){ if (p.lufs < mastPts[iMin].lufs) iMin = i; if (p.lufs > mastPts[iMax].lufs) iMax = i; } });
+  const fmt = t => Math.floor(t/60) + ":" + (Math.round(t%60)<10?"0":"") + Math.round(t%60);
+  let txt = "Passage le plus fort : <b>" + fmt(mastPts[iMax].t) + "</b> (" + mastPts[iMax].lufs.toFixed(1) + " LUFS) · le plus doux : <b>" + fmt(mastPts[iMin].t) + "</b> (" + mastPts[iMin].lufs.toFixed(1) + " LUFS).";
+  txt += " Variation : " + sd.toFixed(1) + " LU — ";
+  txt += sd < 1.2 ? "le morceau est très constant (peu de contraste entre les sections)."
+       : sd < 3 ? "bon équilibre entre constance et dynamique de structure."
+       : "fort contraste entre les sections : vérifiez que les passages doux restent audibles.";
+  $("curvenote").innerHTML = txt;
+}
+
 async function computeMetrics(buf, full, onProg){
   const sr = buf.sampleRate;
   const chans = chansOf(buf);
@@ -2035,6 +2150,16 @@ async function masterize(){
     setVal("mGr", grMaxDb.toFixed(1) + " dB", grMaxDb < -6 ? "warn" : "good");
     setVal("mGrLow", mbOn ? grLowDb.toFixed(1) + " dB" : "inactif", grLowDb < -8 ? "warn" : "good");
     setVal("mBoom", mbOn && origMetrics.boom ? (origMetrics.boom.freq + " Hz · −" + boomGr.toFixed(1) + " dB") : (mbOn ? "aucune résonance" : "inactif"), "good");
+
+    // Loudness par section : courbe originale vs master
+    try{
+      setProgress(0.99, "Loudness par section…");
+      const curveOrig = await loudnessCurve(chansOf(buffer), buffer.sampleRate);
+      const curveMast = await loudnessCurve(work, sr);
+      lastCurves = { orig: curveOrig, mast: curveMast, target: targetLufs };
+      drawLoudnessCurve(curveOrig, curveMast, targetLufs);
+      describeCurve(curveMast, targetLufs);
+    }catch(e){ /* la courbe est un bonus : ne bloque jamais le mastering */ }
 
     // Note pédagogique selon le résultat
     const notes = [];

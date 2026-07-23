@@ -263,7 +263,7 @@
     <h1>MASTERING AUDIO IA</h1>
     <small>par Studio Rudis</small>
   </div>
-  <span class="verchip" id="verchip">v2.7</span>
+  <span class="verchip" id="verchip">v2.8</span>
 </header>
 
 <!-- IMPORT -->
@@ -345,6 +345,20 @@
   <input type="file" id="refinput" accept="audio/*,.wav,.mp3,.aif,.aiff,.flac,.aac,.m4a,.ogg">
   <div id="refresult" style="display:none; margin-top:12px; font-size:13.5px; line-height:1.7; color:var(--muted);"></div>
   <label class="checkline" id="refapplyline" style="display:none"><input type="checkbox" id="refapply"> Rapprocher automatiquement mon master du son de la référence</label>
+  <div class="subhead">De-esser (sifflantes des voix)</div>
+  <div class="chips" id="deesschips">
+    <button class="chip on" data-d="off" type="button">Off</button>
+    <button class="chip" data-d="soft" type="button">Doux</button>
+    <button class="chip" data-d="medium" type="button">Moyen</button>
+    <button class="chip" data-d="strong" type="button">Fort</button>
+  </div>
+  <div class="subhead">Saturation (chaleur analogique)</div>
+  <div class="chips" id="satchips">
+    <button class="chip on" data-s="off" type="button">Off</button>
+    <button class="chip" data-s="tube" type="button">Tube · chaud</button>
+    <button class="chip" data-s="tape" type="button">Tape · doux</button>
+    <button class="chip" data-s="warm" type="button">Warm · subtil</button>
+  </div>
   <div class="subhead">Style musical</div>
   <div id="styledetect" style="font-size:13px; color:var(--muted); margin-bottom:8px;">Importez un titre : le style sera détecté automatiquement.</div>
   <button class="chip" id="resetproj" type="button" style="display:none; margin-bottom:8px">↺ Revenir aux réglages par défaut du style</button>
@@ -456,7 +470,7 @@
 </section>
 
 <footer>
-  MASTERING AUDIO IA <span class="v" id="verfoot">v2.7</span> — par Studio Rudis<br>
+  MASTERING AUDIO IA <span class="v" id="verfoot">v2.8</span> — par Studio Rudis<br>
   Traitement 100&nbsp;% local : votre musique ne quitte jamais cet appareil.
 </footer>
 </div><!-- /#app -->
@@ -470,7 +484,7 @@
    Tout le traitement est local (Web Audio API).
    ============================================================ */
 
-const APP_VERSION = "v2.7";
+const APP_VERSION = "v2.8";
 document.getElementById("verchip").textContent = APP_VERSION;
 document.getElementById("verfoot").textContent = APP_VERSION;
 
@@ -1399,6 +1413,77 @@ function showRefComparison(mix, ref){
 }
 
 /* ============================================================
+   DE-ESSER — compresse uniquement la bande des sifflantes (5-9 kHz)
+   ============================================================ */
+let deessMode = "off";
+$("deesschips").addEventListener("click", e => {
+  const c = e.target.closest(".chip");
+  if (!c) return;
+  document.querySelectorAll("#deesschips .chip").forEach(x => x.classList.remove("on"));
+  c.classList.add("on");
+  deessMode = c.dataset.d;
+});
+const DEESS = { soft:{thr:4, max:3}, medium:{thr:2, max:5}, strong:{thr:0, max:8} };
+
+async function deEssInPlace(chans, sr){
+  if (deessMode === "off") return 0;
+  const p = DEESS[deessMode];
+  const n = chans[0].length;
+  const bp = bandpassCoeffs(sr, Math.sqrt(5000*9000), Math.sqrt(5000*9000)/4000);
+  const bands = [];
+  for (let c = 0; c < chans.length; c++){ const b = new Float32Array(chans[c]); applyBiquad(b, bp); await tick(); bands.push(b); }
+  let sum = 0;
+  for (let i = 0; i < n; i++){ const m = bands[1] ? (bands[0][i]+bands[1][i])*0.5 : bands[0][i]; sum += m*m; }
+  const thrDb = 10*Math.log10(sum/n || 1e-12) + p.thr;
+  const aDet = Math.exp(-1/(0.003*sr)), aAtk = Math.exp(-1/(0.001*sr)), aRel = Math.exp(-1/(0.050*sr));
+  let env = 0, grSm = 0, grMax = 0;
+  const slope = 1 - 1/4;
+  for (let i = 0; i < n; i++){
+    const m = bands[1] ? (bands[0][i]+bands[1][i])*0.5 : bands[0][i];
+    env = aDet*env + (1-aDet)*m*m;
+    const lvl = 10*Math.log10(env > 1e-12 ? env : 1e-12);
+    let gr = lvl > thrDb ? (lvl - thrDb) * slope : 0;
+    if (gr > p.max) gr = p.max;
+    grSm = gr > grSm ? aAtk*grSm + (1-aAtk)*gr : aRel*grSm + (1-aRel)*gr;
+    if (grSm > 0.05){
+      const gm1 = db2lin(-grSm) - 1;
+      for (let c = 0; c < chans.length; c++) chans[c][i] += gm1 * bands[c][i];
+      if (grSm > grMax) grMax = grSm;
+    }
+  }
+  await tick();
+  return grMax;
+}
+
+/* ============================================================
+   SATURATION — waveshaping doux (harmoniques analogiques)
+   ============================================================ */
+let satMode = "off";
+$("satchips").addEventListener("click", e => {
+  const c = e.target.closest(".chip");
+  if (!c) return;
+  document.querySelectorAll("#satchips .chip").forEach(x => x.classList.remove("on"));
+  c.classList.add("on");
+  satMode = c.dataset.s;
+});
+const SAT = { tube:{drive:1.6, asym:0.15}, tape:{drive:1.3, asym:0.0}, warm:{drive:1.15, asym:0.05} };
+
+function saturateInPlace(chans){
+  if (satMode === "off") return;
+  const p = SAT[satMode];
+  const d = p.drive, asym = p.asym;
+  const comp = d / Math.tanh(d);
+  for (let c = 0; c < chans.length; c++){
+    const ch = chans[c];
+    for (let i = 0; i < ch.length; i++){
+      const x = ch[i];
+      const xa = x + asym * x * x;
+      ch[i] = Math.tanh(xa * d) / d * comp;
+    }
+  }
+}
+
+/* ============================================================
    STYLES — profils et détection automatique
    Chaque style pré-règle les commandes VISIBLES (EQ, compression,
    crêtes, grave) : le client peut ensuite tout ajuster.
@@ -1760,7 +1845,7 @@ async function masterize(){
     let work = null, grMaxDb = 0, outLoud = null, clipDb = 0;
     let compRes = { avgGr: 0, maxGr: 0 };
     let compK = 0, compA = 0;                       // compensation apprise (kick / air)
-    let grLowDb = 0, boomGr = 0;
+    let grLowDb = 0, boomGr = 0, deessGr = 0;
     const autoRec = $("autorec").checked;
     const mbOn = $("mbchk").checked;
     // Correction tonale automatique : cible = référence importée (si demandé)
@@ -1814,6 +1899,18 @@ async function masterize(){
         setProgress(0.06, "Passe " + (pass+1) + " — compresseur…");
         const cp = COMP_PRESETS[compMode];
         compRes = await compressInPlace(work, sr, cp.ratio, cp.thrOffset);
+      }
+      // De-esser (dompte les sifflantes des voix)
+      deessGr = 0;
+      if (deessMode !== "off"){
+        setProgress(0.065, "Passe " + (pass+1) + " — de-esser…");
+        deessGr = await deEssInPlace(work, sr);
+      }
+      // Saturation analogique (chaleur, avant le clipper)
+      if (satMode !== "off"){
+        setProgress(0.07, "Passe " + (pass+1) + " — saturation…");
+        saturateInPlace(work);
+        await tick();
       }
       // Traitement des crêtes : multibande (grave intelligent) ou large bande
       clipDb = 0; grLowDb = 0; boomGr = 0;
